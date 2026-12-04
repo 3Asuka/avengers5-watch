@@ -138,7 +138,8 @@ USER_DOMAIN="gui/$(id -u)"
 launchctl bootout "$USER_DOMAIN/$LABEL" 2>/dev/null || true
 launchctl bootstrap "$USER_DOMAIN" "$PLIST_PATH"
 
-printf '[OK] 已安装白天零点场静默轮询任务 (%02d:05–%02d:%02d，每 %s 分钟一次)\n' "$START_HOUR" "$END_HOUR" "${MINUTES[-1]}" "$INTERVAL"
+LAST_MINUTE="${MINUTES[${#MINUTES[@]}-1]}"
+printf '[OK] 已安装白天零点场静默轮询任务 (%02d:05–%02d:%02d，每 %s 分钟一次)\n' "$START_HOUR" "$END_HOUR" "$LAST_MINUTE" "$INTERVAL"
 echo "  - Plist: $PLIST_PATH"
 echo "  - 日志:  $LOG_FILE"
 echo "  - 验证:  launchctl list $LABEL"
