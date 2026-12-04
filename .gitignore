@@ -1,5 +1,6 @@
 .env
-data/state.json
+.venv/
+data/*.json
 logs/
 __pycache__/
 *.pyc

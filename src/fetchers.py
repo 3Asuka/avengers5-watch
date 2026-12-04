@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from .models import (
@@ -21,6 +22,7 @@ from .models import (
     STATUS_UNSCHEDULED,
     MidnightCinema,
     NewsItem,
+    OnSaleCinema,
     SourceResult,
 )
 
@@ -432,6 +434,70 @@ def is_flagship_midnight_cinema(
     return False
 
 
+def _parse_maoyan_ajax_movie_json(payload_text: str) -> tuple[list[dict[str, Any]], bool, int, str]:
+    """Validate and unpack Maoyan /ajax/movie JSON into (raw_cinemas, has_more, total, err)."""
+    stripped = payload_text.lstrip()
+    if not stripped or stripped.startswith("<"):
+        return [], False, 0, "疑似触发猫眼排片风控/返回非JSON内容"
+    try:
+        data = json.loads(payload_text)
+    except json.JSONDecodeError as exc:
+        return [], False, 0, f"猫眼排片 JSON 解析失败: {exc}"
+
+    if not isinstance(data, dict) or "cinemas" not in data:
+        return [], False, 0, "猫眼排片响应缺少 cinemas 字段"
+
+    raw_cinemas = data.get("cinemas") or []
+    if not isinstance(raw_cinemas, list):
+        return [], False, 0, "猫眼排片 cinemas 字段格式异常"
+
+    paging = data.get("paging") or {}
+    has_more = bool(paging.get("hasMore"))
+    try:
+        total = int(paging.get("total") or len(raw_cinemas))
+    except (TypeError, ValueError):
+        total = len(raw_cinemas)
+    return raw_cinemas, has_more, total, ""
+
+
+def _extract_cinema_row(
+    row: dict[str, Any], cinemas_cfg: list[dict[str, Any]] | None = None
+) -> dict[str, Any] | None:
+    """Extract normalized cinema fields from a Maoyan /ajax/movie cinema row."""
+    if not isinstance(row, dict):
+        return None
+    try:
+        cinema_id = int(row.get("id"))
+    except (TypeError, ValueError):
+        return None
+
+    name = str(row.get("nm") or "").strip()
+    if not name:
+        return None
+
+    tag = row.get("tag") if isinstance(row.get("tag"), dict) else {}
+    hall_types: list[str] = []
+    vo_list = tag.get("hallTypeVOList")
+    if isinstance(vo_list, list) and vo_list:
+        hall_types = [
+            str(vo.get("name")).strip()
+            for vo in vo_list
+            if isinstance(vo, dict) and vo.get("name")
+        ]
+    elif isinstance(tag.get("hallType"), list):
+        hall_types = [str(x).strip() for x in tag["hallType"] if x]
+
+    return {
+        "cinema_id": cinema_id,
+        "name": name,
+        "price": str(row.get("sellPrice") or "").strip(),
+        "address": str(row.get("addr") or "").strip(),
+        "show_times": str(row.get("showTimes") or "").strip(),
+        "hall_types": hall_types,
+        "is_flagship": is_flagship_midnight_cinema(name, hall_types, cinemas_cfg=cinemas_cfg),
+    }
+
+
 def parse_maoyan_midnight_cinemas(
     payload_text: str,
     play_date: str,
@@ -439,38 +505,16 @@ def parse_maoyan_midnight_cinemas(
     cinemas_cfg: list[dict[str, Any]] | None = None,
 ) -> tuple[list[MidnightCinema], bool, str]:
     """Parse Maoyan /ajax/movie cinema list payload for midnight screening candidates."""
-    stripped = payload_text.lstrip()
-    if not stripped or stripped.startswith("<"):
-        return [], False, "疑似触发猫眼排片风控/返回非JSON内容"
-    try:
-        data = json.loads(payload_text)
-    except json.JSONDecodeError as exc:
-        return [], False, f"猫眼排片 JSON 解析失败: {exc}"
+    raw_cinemas, has_more, _, err = _parse_maoyan_ajax_movie_json(payload_text)
+    if err:
+        return [], False, err
 
-    if not isinstance(data, dict) or "cinemas" not in data:
-        return [], False, "猫眼排片响应缺少 cinemas 字段"
-
-    raw_cinemas = data.get("cinemas") or []
-    if not isinstance(raw_cinemas, list):
-        return [], False, "猫眼排片 cinemas 字段格式异常"
-
-    has_more = bool((data.get("paging") or {}).get("hasMore"))
     results: list[MidnightCinema] = []
-
     for row in raw_cinemas:
-        if not isinstance(row, dict):
+        parsed = _extract_cinema_row(row, cinemas_cfg=cinemas_cfg)
+        if parsed is None:
             continue
-        cid_raw = row.get("id")
-        try:
-            cinema_id = int(cid_raw)
-        except (TypeError, ValueError):
-            continue
-
-        name = str(row.get("nm") or "").strip()
-        if not name:
-            continue
-
-        show_times = str(row.get("showTimes") or "").strip()
+        show_times = parsed["show_times"]
         if only_after_midnight:
             if not show_times or not AFTER_MIDNIGHT_ONLY_RE.search(show_times):
                 continue
@@ -478,36 +522,46 @@ def parse_maoyan_midnight_cinemas(
             if show_times and not MIDNIGHT_TIME_RE.search(show_times):
                 continue
 
-        tag = row.get("tag") if isinstance(row.get("tag"), dict) else {}
-        hall_types: list[str] = []
-        vo_list = tag.get("hallTypeVOList")
-        if isinstance(vo_list, list) and vo_list:
-            hall_types = [
-                str(vo.get("name")).strip()
-                for vo in vo_list
-                if isinstance(vo, dict) and vo.get("name")
-            ]
-        elif isinstance(tag.get("hallType"), list):
-            hall_types = [str(x).strip() for x in tag["hallType"] if x]
-
-        price = str(row.get("sellPrice") or "").strip()
-        address = str(row.get("addr") or "").strip()
-        is_flagship = is_flagship_midnight_cinema(name, hall_types, cinemas_cfg=cinemas_cfg)
-
         results.append(
             MidnightCinema(
-                cinema_id=cinema_id,
-                name=name,
-                price=price,
-                address=address,
+                cinema_id=parsed["cinema_id"],
+                name=parsed["name"],
+                price=parsed["price"],
+                address=parsed["address"],
                 show_times=show_times or "已放零点场排片",
-                hall_types=hall_types,
+                hall_types=parsed["hall_types"],
                 play_date=play_date,
-                is_flagship=is_flagship,
+                is_flagship=parsed["is_flagship"],
             )
         )
 
     return results, has_more, ""
+
+
+def parse_maoyan_onsale_cinemas(
+    raw_cinemas: list[dict[str, Any]],
+    play_date: str,
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+) -> list[OnSaleCinema]:
+    """Convert raw Maoyan /ajax/movie cinema rows into OnSaleCinema objects."""
+    results: list[OnSaleCinema] = []
+    for row in raw_cinemas:
+        parsed = _extract_cinema_row(row, cinemas_cfg=cinemas_cfg)
+        if parsed is None:
+            continue
+        results.append(
+            OnSaleCinema(
+                cinema_id=parsed["cinema_id"],
+                name=parsed["name"],
+                price=parsed["price"],
+                address=parsed["address"],
+                show_times=parsed["show_times"] or "已开放选座",
+                hall_types=parsed["hall_types"],
+                play_date=play_date,
+                is_flagship=parsed["is_flagship"],
+            )
+        )
+    return results
 
 
 def _resolve_midnight_date(movie_cfg: dict[str, Any], release_date: str) -> str:
@@ -531,12 +585,147 @@ def _price_sort_key(price_str: str) -> float:
         return 9999.0
 
 
+DEFAULT_CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "maoyan_cache.json"
+CACHE_TTL_SECONDS = 300
+
+
+def _read_day_cache(
+    cache_path: Path | None, maoyan_id: int, city_id: int, day: str, min_pages: int
+) -> tuple[list[dict[str, Any]], int] | None:
+    """Return fresh cached (raw_cinemas, paging_total) if within TTL and sufficient pages."""
+    if cache_path is None or not cache_path.is_file():
+        return None
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return None
+        key = f"{maoyan_id}:{city_id}:{day}"
+        entry = data.get(key)
+        if not isinstance(entry, dict):
+            return None
+        if time.time() - float(entry.get("ts") or 0) > CACHE_TTL_SECONDS:
+            return None
+        cached_pages = int(entry.get("pages") or 0)
+        is_complete = bool(entry.get("complete"))
+        if not is_complete and cached_pages < min_pages:
+            return None
+        rows = entry.get("rows")
+        total = int(entry.get("total") or 0)
+        if isinstance(rows, list):
+            return rows, total
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return None
+    return None
+
+
+def _write_day_cache(
+    cache_path: Path | None,
+    maoyan_id: int,
+    city_id: int,
+    day: str,
+    pages: int,
+    complete: bool,
+    rows: list[dict[str, Any]],
+    total: int,
+) -> None:
+    """Persist fresh Maoyan /ajax/movie snapshot atomically to avoid burst rate-limits."""
+    if cache_path is None:
+        return
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        existing: dict[str, Any] = {}
+        if cache_path.is_file():
+            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        now = time.time()
+        cleaned = {
+            k: v
+            for k, v in existing.items()
+            if isinstance(v, dict) and now - float(v.get("ts") or 0) <= CACHE_TTL_SECONDS
+        }
+        cleaned[f"{maoyan_id}:{city_id}:{day}"] = {
+            "ts": now,
+            "pages": pages,
+            "complete": complete,
+            "total": total,
+            "rows": rows,
+        }
+        tmp = cache_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(cleaned, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(cache_path)
+    except (OSError, TypeError, json.JSONDecodeError):
+        pass
+
+
+def _query_maoyan_day_raw(
+    maoyan_id: int,
+    city_id: int,
+    day: str,
+    max_pages: int = 5,
+    timeout: int = 12,
+    page_delay: float = 0.35,
+    cache_path: Path | None = DEFAULT_CACHE_PATH,
+) -> tuple[list[dict[str, Any]], int]:
+    """Paginate Maoyan /ajax/movie with pacing and short-TTL cache."""
+    cached = _read_day_cache(cache_path, maoyan_id, city_id, day, max_pages)
+    if cached is not None:
+        return cached
+
+    headers = {"Referer": f"https://m.maoyan.com/asgard/movie/{maoyan_id}"}
+    collected: list[dict[str, Any]] = []
+    offset = 0
+    paging_total = 0
+    pages_fetched = 0
+    complete = False
+
+    for page_idx in range(max_pages):
+        if page_idx > 0 and page_delay > 0:
+            time.sleep(page_delay)
+        ts_ms = round(time.time() * 1000)
+        url = f"https://m.maoyan.com/ajax/movie?forceUpdate={ts_ms}"
+        form = {
+            "movieId": maoyan_id,
+            "day": day,
+            "offset": offset,
+            "limit": 20,
+            "districtId": -1,
+            "lineId": -1,
+            "hallType": -1,
+            "brandId": -1,
+            "serviceId": -1,
+            "areaId": -1,
+            "stationId": -1,
+            "item": "",
+            "updateShowDay": "false",
+            "reqId": ts_ms,
+            "cityId": city_id,
+        }
+        body = _http_post_form(url, form, headers=headers, timeout=timeout)
+        raw_cinemas, has_more, total, err = _parse_maoyan_ajax_movie_json(body)
+        if err:
+            raise RuntimeError(err)
+        pages_fetched += 1
+        paging_total = max(paging_total, total)
+        collected.extend(raw_cinemas)
+        if not has_more or not raw_cinemas:
+            complete = True
+            break
+        offset += len(raw_cinemas)
+
+    _write_day_cache(
+        cache_path, maoyan_id, city_id, day, pages_fetched, complete, collected, paging_total
+    )
+    return collected, paging_total
+
+
 def fetch_maoyan_midnight(
     movie_cfg: dict[str, Any],
     release_date: str = "",
     cinemas_cfg: list[dict[str, Any]] | None = None,
-    max_pages: int = 10,
+    max_pages: int = 5,
     timeout: int = 12,
+    cache_path: Path | None = DEFAULT_CACHE_PATH,
 ) -> tuple[SourceResult, list[MidnightCinema], str]:
     """Fetch Shanghai cinemas currently selling midnight screenings on Maoyan."""
     midnight_date = _resolve_midnight_date(movie_cfg, release_date)
@@ -553,52 +742,41 @@ def fetch_maoyan_midnight(
 
     maoyan_id = int(movie_cfg["maoyan_id"])
     city_id = int(movie_cfg.get("maoyan_city_id", 10))
-    headers = {"Referer": f"https://m.maoyan.com/asgard/movie/{maoyan_id}"}
 
-    def query_day(day: str, pages: int, only_after_midnight: bool) -> list[MidnightCinema]:
-        collected: list[MidnightCinema] = []
-        offset = 0
-        for _ in range(pages):
-            ts_ms = round(time.time() * 1000)
-            url = f"https://m.maoyan.com/ajax/movie?forceUpdate={ts_ms}"
-            form = {
-                "movieId": maoyan_id,
-                "day": day,
-                "offset": offset,
-                "limit": 20,
-                "districtId": -1,
-                "lineId": -1,
-                "hallType": -1,
-                "brandId": -1,
-                "serviceId": -1,
-                "areaId": -1,
-                "stationId": -1,
-                "item": "",
-                "updateShowDay": "false",
-                "reqId": ts_ms,
-                "cityId": city_id,
-            }
-            body = _http_post_form(url, form, headers=headers, timeout=timeout)
-            items, has_more, err = parse_maoyan_midnight_cinemas(
-                body,
-                play_date=day,
-                only_after_midnight=only_after_midnight,
-                cinemas_cfg=cinemas_cfg,
-            )
-            if err:
-                raise RuntimeError(err)
-            collected.extend(items)
-            raw_len = len(json.loads(body).get("cinemas") or [])
-            if not has_more or raw_len == 0:
-                break
-            offset += raw_len
-        return collected
+    def filter_midnight_rows(
+        raw_rows: list[dict[str, Any]], play_date: str, only_after_midnight: bool
+    ) -> list[MidnightCinema]:
+        payload = json.dumps({"cinemas": raw_rows, "paging": {"hasMore": False}})
+        items, _, _ = parse_maoyan_midnight_cinemas(
+            payload,
+            play_date=play_date,
+            only_after_midnight=only_after_midnight,
+            cinemas_cfg=cinemas_cfg,
+        )
+        return items
 
     try:
-        candidates = query_day(midnight_date, max_pages, only_after_midnight=False)
+        raw_pre, _ = _query_maoyan_day_raw(
+            maoyan_id,
+            city_id,
+            midnight_date,
+            max_pages=max_pages,
+            timeout=timeout,
+            cache_path=cache_path,
+        )
+        candidates = filter_midnight_rows(raw_pre, midnight_date, only_after_midnight=False)
         rel_day = release_date[:10] if release_date else ""
         if rel_day and rel_day != midnight_date:
-            candidates.extend(query_day(rel_day, max_pages, only_after_midnight=True))
+            # Only probe first page of release_date to keep polling to <= 2 requests
+            raw_rel, _ = _query_maoyan_day_raw(
+                maoyan_id,
+                city_id,
+                rel_day,
+                max_pages=1,
+                timeout=timeout,
+                cache_path=cache_path,
+            )
+            candidates.extend(filter_midnight_rows(raw_rel, rel_day, only_after_midnight=True))
     except Exception as exc:
         return (
             SourceResult(
@@ -628,4 +806,144 @@ def fetch_maoyan_midnight(
         ),
         ordered,
         midnight_date,
+    )
+
+
+def fetch_maoyan_day_cinemas(
+    movie_cfg: dict[str, Any],
+    day: str,
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+    max_pages: int = 2,
+    timeout: int = 12,
+    cache_path: Path | None = DEFAULT_CACHE_PATH,
+) -> tuple[SourceResult, int, list[OnSaleCinema]]:
+    """Fetch Shanghai on-sale cinemas for a specific date from Maoyan."""
+    if not day:
+        return (
+            SourceResult(source="maoyan_day", ok=True, detail="未指定日期"),
+            0,
+            [],
+        )
+
+    maoyan_id = int(movie_cfg["maoyan_id"])
+    city_id = int(movie_cfg.get("maoyan_city_id", 10))
+    try:
+        raw_rows, paging_total = _query_maoyan_day_raw(
+            maoyan_id,
+            city_id,
+            day[:10],
+            max_pages=max_pages,
+            timeout=timeout,
+            cache_path=cache_path,
+        )
+    except Exception as exc:
+        return (
+            SourceResult(source="maoyan_day", ok=False, error=f"{day[:10]} 排片查询失败: {exc}"),
+            0,
+            [],
+        )
+
+    parsed = parse_maoyan_onsale_cinemas(raw_rows, play_date=day[:10], cinemas_cfg=cinemas_cfg)
+    deduped: dict[int, OnSaleCinema] = {}
+    for item in parsed:
+        if item.cinema_id not in deduped:
+            deduped[item.cinema_id] = item
+
+    ordered = sorted(
+        deduped.values(),
+        key=lambda c: (not c.is_flagship, _price_sort_key(c.price), c.name),
+    )
+    total_count = max(paging_total, len(ordered))
+    city_name = movie_cfg.get("city_name", "上海")
+    return (
+        SourceResult(
+            source="maoyan_day",
+            ok=True,
+            detail=f"{day[:10]} {city_name}已有 {total_count} 家影院开售",
+        ),
+        total_count,
+        ordered,
+    )
+
+
+def parse_maoyan_cinema_search(
+    payload_text: str,
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+) -> tuple[list[OnSaleCinema], str]:
+    """Parse Maoyan Apollo cinema search JSON (stype=2) into OnSaleCinema list."""
+    stripped = payload_text.lstrip()
+    if not stripped or stripped.startswith("<"):
+        return [], "疑似触发猫眼搜索风控/返回非JSON内容"
+    try:
+        data = json.loads(payload_text)
+    except json.JSONDecodeError as exc:
+        return [], f"猫眼影院搜索 JSON 解析失败: {exc}"
+
+    if not isinstance(data, dict) or not data.get("success", True):
+        return [], "猫眼影院搜索接口返回失败"
+
+    raw_list = (data.get("cinemas") or {}).get("list") or []
+    if not isinstance(raw_list, list):
+        return [], ""
+
+    results: list[OnSaleCinema] = []
+    for row in raw_list:
+        parsed = _extract_cinema_row(row, cinemas_cfg=cinemas_cfg)
+        if parsed is None:
+            continue
+        results.append(
+            OnSaleCinema(
+                cinema_id=parsed["cinema_id"],
+                name=parsed["name"],
+                price=parsed["price"],
+                address=parsed["address"],
+                show_times="点击直达影院查看实时场次",
+                hall_types=parsed["hall_types"],
+                play_date="",
+                is_flagship=parsed["is_flagship"],
+            )
+        )
+    return results, ""
+
+
+def fetch_maoyan_cinema_search(
+    movie_cfg: dict[str, Any],
+    keyword: str,
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+    timeout: int = 12,
+) -> tuple[SourceResult, list[OnSaleCinema]]:
+    """Query Maoyan lightweight Apollo cinema search endpoint (1 single GET, no burst)."""
+    clean_kw = str(keyword or "").strip()
+    if not clean_kw:
+        return SourceResult(source="maoyan_search", ok=True, detail="空关键词"), []
+
+    city_id = int(movie_cfg.get("maoyan_city_id", 10))
+    url = (
+        f"https://i.maoyan.com/apollo/ajax/search?kw={urllib.parse.quote(clean_kw)}"
+        f"&cityId={city_id}&stype=2"
+    )
+    try:
+        body = _http_get_text(
+            url,
+            headers={"User-Agent": MOBILE_UA, "Referer": "https://m.maoyan.com/"},
+            timeout=timeout,
+        )
+    except Exception as exc:
+        return SourceResult(source="maoyan_search", ok=False, error=f"影院搜索失败: {exc}"), []
+
+    items, err = parse_maoyan_cinema_search(body, cinemas_cfg=cinemas_cfg)
+    if err:
+        return SourceResult(source="maoyan_search", ok=False, error=err), []
+
+    ordered = sorted(
+        items,
+        key=lambda c: (not c.is_flagship, _price_sort_key(c.price), c.name),
+    )
+    return (
+        SourceResult(
+            source="maoyan_search",
+            ok=True,
+            detail=f"猫眼匹配「{clean_kw}」{len(ordered)} 家影院",
+        ),
+        ordered,
     )

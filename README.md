@@ -82,7 +82,42 @@ tail -n 50 logs/launchd_midnight.log
 
 ---
 
-## 5. 自定义影院或换下一部电影
+## 5. 群内 `@机器人` 主动查询（钉钉 Stream 模式，免公网服务器）
+
+> 注：钉钉“自定义群机器人（Webhook）”仅支持单向推送，无法接收群里 `@消息`；双向 `@机器人` 查询需在钉钉开放平台建一个免费企业内部应用机器人并开启 **Stream 模式**（WebSocket 反向连接，无需公网 IP）。
+
+### 4 步开启流程
+
+1. 打开 [钉钉开放平台](https://open-dev.dingtalk.com/) → 创建 **企业内部应用** → 在 **应用能力** 中添加 **机器人**。
+2. 机器人配置里的 **消息接收模式** 选择 **Stream 模式**，保存并发布版本（或添加测试群体验）。
+3. 复制应用的 **Client ID（AppKey）** 和 **Client Secret（AppSecret）**，填入本机 `.env`：
+   ```ini
+   DINGTALK_CLIENT_ID=你的AppKey
+   DINGTALK_CLIENT_SECRET=你的AppSecret
+   ```
+4. 安装常驻监听服务（或本地直接测试指令）：
+   ```bash
+   # 先用模拟命令在终端测试回复效果（无需钉钉凭证）
+   .venv/bin/python bot_server.py --simulate-cmd "预售"
+   .venv/bin/python bot_server.py --simulate-cmd "零点场"
+   .venv/bin/python bot_server.py --simulate-cmd "大融城"
+
+   # 填好凭证后，安装 Mac 开机自启 + 断线保活监听服务
+   ./scripts/install_stream_bot.sh
+   ```
+
+### 支持在群里 `@机器人` 发送的指令
+
+- `帮助` / `菜单`：查看全部可用指令
+- `预售` / `状态`：实时查猫眼/豆瓣预售状态与上海 12/16 已开售影院数
+- `零点场` / `12-15`：实时查上海当前已开售零点场影院、最低票价与直达选座链接
+- `大融城` / `上海影城` / `IMAX` / `杜比` / `首映`：实时查该影院/制式此刻放票情况 + 银幕硬件参数与黄金选座
+- `攻略`：获取上海 7 家王牌特效厅完整攻略
+- `雷达` / `30km`：获取手机定位 30km 影院雷达链接
+
+---
+
+## 6. 自定义影院或换下一部电影
 
 - **增删/调整影厅**：V1 钉钉攻略可编辑 `config/cinemas.toml`；V2 雷达特效厅库可编辑 `docs/data/shanghai_halls.json`（改完推送 GitHub `main` 分支即可自动更新 Pages）。
 - **以后监控其他电影**（如《复联6》）：修改 `config/movie.toml` 中的 `name`、`maoyan_id`、`douban_id`、`news_query` 与 `[links]`，再执行 `python3 main.py --reset-state` 即可复用。
