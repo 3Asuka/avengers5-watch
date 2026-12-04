@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>《复联5》上海 30km 影院雷达 &amp; 特效厅指南</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <div class="hero-eyebrow">AVENGERS: DOOMSDAY · 2026-12-16 中国大陆</div>
+          <h1>《复联5》上海 30km 影院雷达</h1>
+        </div>
+        <button id="open-settings-btn" class="btn btn-ghost btn-sm" type="button">⚙️ 高德 Key</button>
+      </div>
+      <div class="hero-status-row">
+        <span id="mode-badge" class="mode-badge mode-offline">⏳ 正在初始化...</span>
+        <a class="quick-ticket-link" href="https://m.maoyan.com/asgard/movie/1474442" target="_blank" rel="noopener noreferrer">猫眼《复联5》主页 ↗</a>
+      </div>
+    </header>
+
+    <section class="panel location-panel">
+      <div class="location-header">
+        <div class="location-info">
+          <div class="location-label">当前定位中心</div>
+          <div id="location-display" class="location-value">上海 · 人民广场（默认基准点）</div>
+        </div>
+        <div class="location-actions">
+          <select id="radius-select" class="radius-select" aria-label="搜索半径">
+            <option value="5000">5 km</option>
+            <option value="10000">10 km</option>
+            <option value="20000">20 km</option>
+            <option value="30000" selected>30 km</option>
+          </select>
+          <button id="locate-btn" class="btn btn-primary" type="button">📍 GPS定位</button>
+        </div>
+      </div>
+
+      <form id="address-form" class="address-form">
+        <input
+          id="address-input"
+          class="text-input"
+          type="search"
+          placeholder="输入上海地址/地铁站/商圈（如：张江高科、徐家汇）"
+          autocomplete="off"
+        />
+        <button class="btn btn-secondary" type="submit">搜位置</button>
+      </form>
+
+      <div class="preset-row" id="preset-chips" aria-label="上海常用地标"></div>
+    </section>
+
+    <div id="key-callout" class="callout hidden">
+      <div class="callout-text">
+        <strong>当前为「内置 28 家上海精选特效厅」模式</strong>（已支持真实 GPS 测距与推荐排序）。配置免费高德「Web服务」Key 后，可搜索定位周边 30km 全部普通 + 特效影院。
+      </div>
+      <button id="callout-config-btn" class="btn btn-accent btn-sm" type="button">2分钟配 Key</button>
+    </div>
+
+    <div id="alert-banner" class="alert-banner hidden" role="alert"></div>
+
+    <section class="panel filter-panel">
+      <div class="filter-top">
+        <input
+          id="keyword-input"
+          class="text-input"
+          type="search"
+          placeholder="筛选影院名 / 区域 / 制式（如：大融城 / 杜比 / 浦东）"
+          autocomplete="off"
+        />
+        <div class="sort-tabs" id="sort-tabs" role="tablist" aria-label="排序方式">
+          <button class="sort-btn active" data-sort="recommend" type="button">🏆 综合推荐</button>
+          <button class="sort-btn" data-sort="distance" type="button">📍 距离最近</button>
+          <button class="sort-btn" data-sort="spec" type="button">🎞️ 特效顶配</button>
+        </div>
+      </div>
+
+      <div class="category-chips" id="category-chips">
+        <button class="chip active" data-cat="all" type="button">全部</button>
+        <button class="chip" data-cat="premium" type="button">⭐ 精选特效厅</button>
+        <button class="chip" data-cat="imax_laser" type="button">激光 IMAX</button>
+        <button class="chip" data-cat="dolby" type="button">杜比影院</button>
+        <button class="chip" data-cat="cinity" type="button">CINITY / LED</button>
+        <button class="chip" data-cat="imax_digital" type="button">数字 IMAX</button>
+        <button class="chip" data-cat="ordinary" type="button">普通影院</button>
+      </div>
+
+      <div id="stats-bar" class="stats-bar">正在加载上海特效厅数据库...</div>
+    </section>
+
+    <main id="cinema-list" class="cinema-list"></main>
+
+    <div id="load-more-wrap" class="load-more-wrap hidden">
+      <button id="load-more-btn" class="btn btn-secondary btn-wide" type="button">加载更多影院</button>
+    </div>
+
+    <footer class="footer">
+      <p>
+        影厅硬件与尺寸参考 <a href="https://cinema.gaoliang.me/" target="_blank" rel="noopener noreferrer">高亮影厅指南</a> ·
+        全城定位检索由高德地图开放平台提供支持
+      </p>
+      <p class="footer-note">提示：高德 Key 仅保存在你的手机本地浏览器，不会上传至任何第三方服务器。</p>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">⚙️ 高德地图 Web服务 Key 设置</h2>
+        <button id="close-settings-btn" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          高德 Key 保存在当前设备的 <code>localStorage</code> 中，或写入电脑端 <code>.env</code> 的 <code>AMAP_WEB_KEY</code> 后由钉钉推送链接自动携带。
+        </p>
+        <label class="field-label" for="amap-key-input">高德 Web服务 Key（32 位字符串）</label>
+        <input
+          id="amap-key-input"
+          class="text-input"
+          type="text"
+          placeholder="粘贴你的高德 Web服务 Key..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="modal-actions">
+          <button id="save-key-btn" class="btn btn-primary" type="button">保存并搜索 30km</button>
+          <button id="clear-key-btn" class="btn btn-danger-outline" type="button">清除 Key</button>
+        </div>
+
+        <div class="guide-box">
+          <h3>2 分钟免费申请步骤</h3>
+          <ol>
+            <li>打开高德开放平台控制台：<a href="https://console.amap.com/" target="_blank" rel="noopener noreferrer">console.amap.com</a> 并登录。</li>
+            <li>进入「应用管理 → 我的应用 → 创建新应用」。</li>
+            <li>点击「添加 Key」，<strong>服务平台务必选择「Web服务」</strong>（不要选 Web端 JS API）。</li>
+            <li>复制生成的 Key 粘贴到上方即可（个人认证每天免费 5,000 次搜索，完全够用）。</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

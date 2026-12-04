@@ -1,0 +1,38 @@
+# 影片与监控配置（后续更换电影只需修改本文件字段）
+name = "复仇者联盟5"
+alias = "复仇者联盟5：毁灭之日"
+english_name = "Avengers: Doomsday"
+city_name = "上海"
+maoyan_id = 1474442
+maoyan_city_id = 10
+douban_id = "36011202"
+news_query = "复仇者联盟5 预售"
+cinema_guide_url = "https://cinema.gaoliang.me/"
+
+[links]
+v2_radar = "https://3asuka.github.io/avengers5-watch/"
+maoyan = "https://m.maoyan.com/asgard/movie/1474442"
+maoyan_pc = "https://www.maoyan.com/films/1474442"
+douban = "https://movie.douban.com/subject/36011202/"
+taopiaopiao = "https://h5.m.taopiaopiao.com/app/moviemain/pages/index/index.html"
+cinema_guide = "https://cinema.gaoliang.me/"
+
+[[ticket_channels]]
+name = "万达电影 App / 微信小程序"
+priority = "零点场/激光IMAX首推"
+tip = "寰映影城（静安大融城/太阳宫）与万达系影城往往在自有 App/小程序最早放出零点场与黄金IMAX场次，可提前绑定会员与优惠券。"
+
+[[ticket_channels]]
+name = "猫眼电影 App / 微信小程序"
+priority = "全城覆盖最全"
+tip = "支持实时比价与绝大多数上海影院（正大乐、寰映、百丽宫、上海影城、长风大悦城、中影等），开售瞬间刷场次首选。"
+
+[[ticket_channels]]
+name = "淘票票 App / 支付宝小程序"
+priority = "备用抢票 + 银行立减"
+tip = "与猫眼同步分担高峰抢票并发，大麦/88VIP/支付宝渠道常有立减权益。"
+
+[[ticket_channels]]
+name = "院线官方小程序（SFC上影 / 百老汇 / 中影电影通）"
+priority = "特定旗舰厅专属"
+tip = "上海影城 SHO（SFC上影）、百丽宫 iapm（百老汇）、青浦中影 CINITY LED（中影电影通）等直营会员往往有专属提前锁座或会员价。"

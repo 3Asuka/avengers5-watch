@@ -1,0 +1,86 @@
+# 上海王牌特效影厅精选配置（硬件参数主要参考 https://cinema.gaoliang.me/）
+# 你可以随时增删 [[cinemas]] 段落、调整排序或修改黄金座位笔记。
+
+[[cinemas]]
+name = "寰映影城（静安大融城店）"
+district = "静安区"
+hall = "IMAX 激光厅"
+format = "IMAX CoLA 二代激光 · 1.92:1"
+screen_size = "约 25.88m × 13.46m（面积 348.3㎡）· 329座"
+audio = "IMAX 12声道激光音响系统"
+golden_seats = "第 7–9 排正中（追求极致视野包裹感可选第 5–6 排）"
+transit = "地铁 1 号线汶水路站 / 7 号线行知路站步行或接驳"
+channels = ["万达电影 App/小程序", "猫眼", "淘票票"]
+highlight = "上海激光 IMAX 银幕面积天花板，1.92:1 满画幅震撼力与亮度对比度均为沪上标杆。"
+
+[[cinemas]]
+name = "上海影城 SHO（新华路店）"
+district = "长宁区"
+hall = "1号厅 · 杜比剧场 Dolby Theatre"
+format = "科视 Christie E3LH 杜比视界激光 · 2.39:1"
+screen_size = "21.3m × 8.9m（面积 189.6㎡）· 1008座"
+audio = "杜比全景声 Dolby Atmos（千座级旗舰声场）"
+golden_seats = "第 10–14 排居中（8排前需仰视，后排偏远不建议）"
+transit = "地铁 10/11 号线交通大学站步行约 8 分钟"
+channels = ["SFC 上影小程序", "猫眼", "淘票票"]
+highlight = "亚洲唯一千座级杜比剧场，声场气势与首映仪式感独一档（同城另有 CINITY 激光厅可选）。"
+
+[[cinemas]]
+name = "正大乐影城（正大广场店）"
+district = "浦东新区"
+hall = "激光 IMAX 厅"
+format = "新一代激光 IMAX · 约 1.80–1.90:1"
+screen_size = "24.41m × 13.6m（面积超 307㎡）"
+audio = "IMAX 12.1 声道音响系统"
+golden_seats = "第 9–11 排居中（切忌前 4 排，避免抬头疲惫）"
+transit = "地铁 2/14 号线陆家嘴站直达"
+channels = ["猫眼", "淘票票"]
+highlight = "陆家嘴核心商圈超大尺寸激光 IMAX，画面尺寸稳居上海前列且地铁直达。"
+
+[[cinemas]]
+name = "寰映影城（瑞虹天地太阳宫店）"
+district = "虹口区"
+hall = "激光 IMAX 厅"
+format = "IMAX CoLA 二代激光 · 1.95:1"
+screen_size = "19.86m × 10.19m（面积 202.4㎡）· 214座"
+audio = "IMAX 12声道音响系统"
+golden_seats = "第 6–7 排正中"
+transit = "地铁 4 号线临平路站直达"
+channels = ["万达电影 App/小程序", "猫眼", "淘票票"]
+highlight = "新晋高口碑激光 IMAX，设施崭新、影厅坡度友好，中区中心城区观影首选之一。"
+
+[[cinemas]]
+name = "华谊兄弟影城（长风大悦城店）"
+district = "普陀区"
+hall = "杜比影院 Dolby Cinema"
+format = "双机激光杜比视界 HDR · Dolby Vision"
+screen_size = "定制高对比度弧形金属银幕"
+audio = "杜比全景声 Dolby Atmos + 经典光廊走廊"
+golden_seats = "第 4–5 排居中（9–10 座左右）"
+transit = "地铁 15 号线长风公园站直达"
+channels = ["猫眼", "淘票票"]
+highlight = "上海影迷公认品控最稳、流程最完整的标准杜比影院，暗部黑位与色彩层次极其细腻。"
+
+[[cinemas]]
+name = "百丽宫影城（环贸 iapm 店）"
+district = "徐汇区"
+hall = "激光 IMAX 厅"
+format = "激光 IMAX · 1.87:1"
+screen_size = "17.82m × 9.52m（面积 150.4㎡）"
+audio = "IMAX 激光数字环绕声系统"
+golden_seats = "第 6–8 排居中"
+transit = "地铁 1/10/12 号线陕西南路站直达"
+channels = ["百老汇影城小程序", "猫眼", "淘票票"]
+highlight = "市中心核心商圈高口碑旗舰影城，放映维护水准和观众观影氛围常年位居第一梯队。"
+
+[[cinemas]]
+name = "中影国际影城（青浦富绅时代 CINITY LED 店）"
+district = "青浦区"
+hall = "CINITY LED 巨幕厅"
+format = "CINITY LED CFL-23S 主动发光透声屏 · 1.97:1"
+screen_size = "23.68m × 12m（面积 284.2㎡）· 321座"
+audio = "高规格沉浸式全景声"
+golden_seats = "第 7–9 排居中（LED 自发光视角广，中后排均通透）"
+transit = "地铁 17 号线漕盈路站周边"
+channels = ["中影电影通小程序", "猫眼", "淘票票"]
+highlight = "主动发光巨型 LED 屏突破传统投影亮度上限，若看 3D 场可彻底告别镜片发暗痛点。"

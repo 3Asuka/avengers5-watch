@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""CLI entrypoint for the Avengers 5 presale monitor & Shanghai cinema guide bot."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from src.config import load_cinemas_config, load_dotenv, load_movie_config
+from src.detector import StateStore, aggregate_report, decide_notification
+from src.dingtalk import send_markdown
+from src.fetchers import fetch_douban, fetch_maoyan, fetch_news_rss
+from src.formatter import format_dingtalk_markdown
+from src.models import (
+    STATUS_PRESALE_OPEN,
+    STATUS_RELEASED,
+    STATUS_SCHEDULED,
+    STATUS_UNSCHEDULED,
+    DetectionReport,
+    NewsItem,
+    SourceResult,
+)
+
+TZ_SHANGHAI = timezone(timedelta(hours=8))
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+def build_simulated_report(sim_status: str, movie_cfg: dict) -> DetectionReport:
+    """Build deterministic synthetic results for offline testing (--simulate-status)."""
+    now_str = datetime.now(TZ_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+    news_items = [
+        NewsItem(
+            title=f"《{movie_cfg.get('name', '复仇者联盟5')}》模拟资讯：IMAX 零点场排片受关注",
+            link=movie_cfg.get("links", {}).get("maoyan", ""),
+            pub_date=now_str[5:16],
+            source="模拟源",
+        )
+    ]
+    news_res = SourceResult(source="news_rss", ok=True, detail="模拟资讯 1 条")
+
+    if sim_status == "error":
+        maoyan_res = SourceResult(
+            source="maoyan",
+            ok=False,
+            error="模拟异常：疑似触发猫眼风控/返回非JSON内容",
+        )
+        douban_res = SourceResult(
+            source="douban",
+            ok=False,
+            error="模拟异常：HTTP Error 403: Forbidden",
+        )
+        return aggregate_report(maoyan_res, douban_res, news_res, news_items, checked_at=now_str)
+
+    rel_date = "2026-12-16" if sim_status != STATUS_UNSCHEDULED else ""
+    pub_desc = "2026-12-16中国大陆上映" if sim_status != STATUS_UNSCHEDULED else ""
+    showst_map = {
+        STATUS_UNSCHEDULED: 0,
+        STATUS_SCHEDULED: 1,
+        STATUS_PRESALE_OPEN: 4,
+        STATUS_RELEASED: 3,
+    }
+    showst = showst_map[sim_status]
+    on_sale = sim_status in (STATUS_PRESALE_OPEN, STATUS_RELEASED)
+    global_released = sim_status == STATUS_RELEASED
+
+    maoyan_res = SourceResult(
+        source="maoyan",
+        ok=True,
+        status=sim_status,
+        detail=f"模拟 showst={showst} | onSale={on_sale} | {pub_desc or '未定档'}",
+        release_date=rel_date,
+        pub_desc=pub_desc,
+        wish_count=1310000,
+    )
+    douban_res = SourceResult(
+        source="douban",
+        ok=True,
+        status=sim_status,
+        detail=f"模拟 is_released={global_released} | {pub_desc or '未定档'}",
+        release_date=rel_date,
+        pub_desc=pub_desc,
+    )
+    return aggregate_report(maoyan_res, douban_res, news_res, news_items, checked_at=now_str)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse CLI flags."""
+    parser = argparse.ArgumentParser(
+        description="《复仇者联盟5》中国大陆预售监控 & 上海王牌特效厅钉钉推送机器人"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="仅执行检查并打印即将发送的 Markdown 与元数据，不推钉钉、不修改 state.json",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="强制输出/推送包含购票渠道与上海全部精选特效厅的完整攻略",
+    )
+    parser.add_argument(
+        "--simulate-status",
+        choices=[
+            STATUS_UNSCHEDULED,
+            STATUS_SCHEDULED,
+            STATUS_PRESALE_OPEN,
+            STATUS_RELEASED,
+            "error",
+        ],
+        help="离线模拟指定状态或数据源异常（常配合 --dry-run 使用）",
+    )
+    parser.add_argument(
+        "--reset-state",
+        action="store_true",
+        help="清空本地 data/state.json 状态记录并退出",
+    )
+    parser.add_argument(
+        "--config-dir",
+        type=Path,
+        default=PROJECT_ROOT / "config",
+        help="配置目录路径（默认：./config）",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Program main entrypoint."""
+    args = parse_args(argv)
+    load_dotenv(PROJECT_ROOT / ".env")
+
+    state_store = StateStore(PROJECT_ROOT / "data" / "state.json")
+    if args.reset_state:
+        removed = state_store.reset()
+        msg = "已删除本地状态文件" if removed else "本地状态文件不存在，无需清理"
+        print(f"[INFO] {msg}: {state_store.path}")
+        return 0
+
+    movie_cfg = load_movie_config(args.config_dir / "movie.toml")
+    cinemas = load_cinemas_config(args.config_dir / "cinemas.toml")
+    prev_state = {} if args.simulate_status else state_store.load()
+
+    if args.simulate_status:
+        report = build_simulated_report(args.simulate_status, movie_cfg)
+    else:
+        maoyan_res = fetch_maoyan(movie_cfg)
+        douban_res = fetch_douban(movie_cfg)
+        news_res, news_items = fetch_news_rss(movie_cfg)
+        report = aggregate_report(maoyan_res, douban_res, news_res, news_items)
+
+    mode, at_all = decide_notification(report, prev_state, force_full=args.full)
+    title, markdown_text = format_dingtalk_markdown(
+        movie_cfg=movie_cfg,
+        cinemas=cinemas,
+        report=report,
+        prev_state=prev_state,
+        mode=mode,
+        at_all=at_all,
+    )
+
+    if args.dry_run:
+        print("=== DRY RUN METADATA ===")
+        print(f"checked_at:     {report.checked_at}")
+        print(f"overall_status: {report.overall_status}")
+        print(f"has_core_error: {report.has_core_error}")
+        print(f"mode:           {mode}")
+        print(f"isAtAll:        {at_all}")
+        print(f"title:          {title}")
+        print("\n=== DINGTALK MARKDOWN ===")
+        print(markdown_text)
+        return 0
+
+    webhook = os.environ.get("DINGTALK_WEBHOOK", "").strip()
+    secret = os.environ.get("DINGTALK_SECRET", "").strip() or None
+    if not webhook or "YOUR_TOKEN" in webhook:
+        print(
+            "[ERROR] 未配置有效的 DINGTALK_WEBHOOK。请先复制 .env.example 为 .env 并填入钉钉机器人 Webhook。",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        resp = send_markdown(
+            webhook=webhook,
+            title=title,
+            text=markdown_text,
+            secret=secret,
+            at_all=at_all,
+        )
+    except Exception as exc:
+        print(f"[ERROR] 钉钉消息推送失败: {exc}", file=sys.stderr)
+        return 1
+
+    if not args.simulate_status:
+        state_store.save(report, mode=mode, prev_state=prev_state)
+
+    print(
+        f"[OK] {report.checked_at} | status={report.overall_status} | mode={mode} | "
+        f"isAtAll={at_all} | dingtalk={resp}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

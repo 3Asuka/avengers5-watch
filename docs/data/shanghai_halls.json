@@ -1,0 +1,757 @@
+[
+  {
+    "id": "huanying-darongcheng",
+    "name": "寰映影城（静安大融城店）",
+    "brand": "寰映",
+    "landmark": "大融城",
+    "aliases": ["寰映影城大融城", "寰映影城静安大融城", "大融城IMAX", "HOYTS大融城"],
+    "district": "静安区",
+    "address": "上海市静安区沪太路1111弄10号大融城商场1号楼3层",
+    "lng": 121.426509,
+    "lat": 31.279866,
+    "transit": "地铁1号线汶水路站 / 7号线行知路站",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 68,
+    "max_area": 348.3,
+    "halls": [
+      {
+        "hall_name": "IMAX 激光厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.92:1",
+        "screen_size": "25.88m × 13.46m（348.3㎡ · 329座）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 7–9 排正中（追求极致视野包裹感可选第 5–6 排）",
+        "highlight": "上海激光 IMAX 银幕面积天花板，画幅饱满度与亮度对比度均为沪上标杆。"
+      },
+      {
+        "hall_name": "杜比影院 Dolby Cinema",
+        "category": "dolby",
+        "format": "双机激光杜比视界 HDR · 2.35:1",
+        "screen_size": "15.78m × 6.71m（约 105.9㎡）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 5–6 排正中",
+        "highlight": "一店双王牌，买不到激光 IMAX 时同店可无缝备选正宗杜比影院。"
+      }
+    ]
+  },
+  {
+    "id": "shanghai-film-art-center",
+    "name": "上海影城 SHO（新华路店）",
+    "brand": "上海影城",
+    "landmark": "新华路",
+    "aliases": ["上海影城", "SHO杜比剧场", "上海影城SHO", "SFC上影影城上海影城"],
+    "district": "长宁区",
+    "address": "上海市长宁区新华路160号",
+    "lng": 121.429669,
+    "lat": 31.202556,
+    "transit": "地铁10/11号线交通大学站步行约8分钟",
+    "channels": ["SFC 上影小程序", "猫眼", "淘票票"],
+    "tier_score": 67,
+    "max_area": 189.6,
+    "halls": [
+      {
+        "hall_name": "1号厅 · 杜比剧场 Dolby Theatre",
+        "category": "dolby",
+        "format": "科视 Christie E3LH 杜比视界激光 · 2.39:1",
+        "screen_size": "21.3m × 8.9m（189.6㎡ · 1008座）",
+        "audio": "杜比全景声 Dolby Atmos（千座级旗舰声场）",
+        "golden_seats": "第 10–14 排居中（8排前需仰视，后排不建议）",
+        "highlight": "亚洲唯一千座级杜比剧场，声场气势与漫威大片首映仪式感独一档。"
+      },
+      {
+        "hall_name": "CINITY 激光厅",
+        "category": "cinity_laser",
+        "format": "CINITY 激光高帧率 · 4K/120fps",
+        "screen_size": "RealD 终极银幕 · 306座",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 7–9 排正中",
+        "highlight": "高亮度高帧率与杜比全景声强强组合，3D 观感清透不发暗。"
+      }
+    ]
+  },
+  {
+    "id": "zhengda-le-imax",
+    "name": "正大乐影城（正大广场店）",
+    "brand": "正大",
+    "landmark": "正大广场",
+    "aliases": ["正大乐影城", "正大广场IMAX", "上海正大乐影城"],
+    "district": "浦东新区",
+    "address": "上海市浦东新区陆家嘴西路168号正大广场",
+    "lng": 121.4947,
+    "lat": 31.2405,
+    "transit": "地铁2/14号线陆家嘴站直达",
+    "channels": ["猫眼", "淘票票"],
+    "tier_score": 66,
+    "max_area": 307.3,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "新一代激光 IMAX · 约 1.80–1.90:1",
+        "screen_size": "24.41m × 13.6m（超 307㎡）",
+        "audio": "IMAX 12.1 声道音响系统",
+        "golden_seats": "第 9–11 排居中（切忌前 4 排，避免抬头疲惫）",
+        "highlight": "陆家嘴核心商圈超大尺寸激光 IMAX，画面尺寸稳居上海前列且交通极方便。"
+      }
+    ]
+  },
+  {
+    "id": "huanying-taiyanggong",
+    "name": "寰映影城（瑞虹天地太阳宫店）",
+    "brand": "寰映",
+    "landmark": "太阳宫",
+    "aliases": ["寰映影城太阳宫", "寰映影城瑞虹天地", "瑞虹天地太阳宫IMAX"],
+    "district": "虹口区",
+    "address": "上海市虹口区瑞虹路181号瑞虹天地太阳宫L4层",
+    "lng": 121.501212,
+    "lat": 31.262469,
+    "transit": "地铁4号线临平路站直达",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 65,
+    "max_area": 202.4,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.95:1",
+        "screen_size": "19.86m × 10.19m（202.4㎡ · 214座）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–7 排正中",
+        "highlight": "新晋高口碑激光 IMAX，设施崭新、影厅坡度友好，北外滩/虹口观影首选。"
+      }
+    ]
+  },
+  {
+    "id": "huanying-huiju",
+    "name": "寰映影城（上海荟聚店）",
+    "brand": "寰映",
+    "landmark": "荟聚",
+    "aliases": ["寰映影城荟聚", "HOYTS寰映荟聚", "上海荟聚IMAX"],
+    "district": "长宁区",
+    "address": "上海市长宁区金钟路788号上海荟聚F4层",
+    "lng": 121.355925,
+    "lat": 31.221375,
+    "transit": "地铁2号线淞虹路站直达",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 64,
+    "max_area": 212.3,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.91:1",
+        "screen_size": "20.12m × 10.55m（212.3㎡）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "大虹桥/长宁西部最新主力二代激光 IMAX，212㎡ 大银幕加地铁2号线直达。"
+      }
+    ]
+  },
+  {
+    "id": "huanying-jiuguang",
+    "name": "寰映影城（大宁久光中心店）",
+    "brand": "寰映",
+    "landmark": "久光",
+    "aliases": ["寰映影城久光", "寰映影城大宁久光", "久光中心IMAX"],
+    "district": "静安区",
+    "address": "上海市静安区共和新路2188号久光中心5楼",
+    "lng": 121.451283,
+    "lat": 31.276292,
+    "transit": "地铁1号线上海马戏城站直达",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 62,
+    "max_area": 168.4,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.93:1",
+        "screen_size": "18.03m × 9.34m（168.4㎡）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "大宁商圈二代激光 IMAX，若大融城售罄时极佳的同城近邻替代。"
+      }
+    ]
+  },
+  {
+    "id": "huanying-qianwan",
+    "name": "寰映影城（虹桥前湾印象城MEGA店）",
+    "brand": "寰映",
+    "landmark": "前湾",
+    "aliases": ["寰映影城前湾", "前湾印象城MEGA", "虹桥前湾IMAX"],
+    "district": "闵行区",
+    "address": "上海市闵行区联友路388号上海虹桥前湾印象城MEGA L4层",
+    "lng": 121.3005,
+    "lat": 31.2165,
+    "transit": "地铁13号线芳乐路站周边",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 61,
+    "max_area": 182.1,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX Laser XT 三代激光 · 1.80:1",
+        "screen_size": "18.11m × 10.06m（182.1㎡）",
+        "audio": "IMAX 激光环绕音响",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "三代激光 IMAX 影厅设备极新，华漕/大虹桥西北片区首选。"
+      }
+    ]
+  },
+  {
+    "id": "huayi-changfeng",
+    "name": "华谊兄弟影城（长风大悦城店）",
+    "brand": "华谊兄弟",
+    "landmark": "长风大悦城",
+    "aliases": ["华谊兄弟影院长风", "华谊兄弟影城长风大悦城", "长风大悦城杜比"],
+    "district": "普陀区",
+    "address": "上海市普陀区大渡河路196号长风大悦城",
+    "lng": 121.395319,
+    "lat": 31.222678,
+    "transit": "地铁15号线长风公园站直达",
+    "channels": ["猫眼", "淘票票"],
+    "tier_score": 64,
+    "max_area": 175.0,
+    "halls": [
+      {
+        "hall_name": "杜比影院 Dolby Cinema",
+        "category": "dolby",
+        "format": "双机激光杜比视界 HDR · Dolby Vision",
+        "screen_size": "定制高对比度弧形金属银幕",
+        "audio": "杜比全景声 Dolby Atmos + 经典光廊走廊",
+        "golden_seats": "第 4–5 排居中（9–10 座左右）",
+        "highlight": "上海影迷公认品控最稳、流程最完整的标准杜比影院，暗部黑位与色彩层次极佳。"
+      }
+    ]
+  },
+  {
+    "id": "wanda-wujiaochang",
+    "name": "万达影城（五角场万达广场店）",
+    "brand": "万达",
+    "landmark": "五角场",
+    "aliases": ["万达影城五角场", "五角场万达IMAX", "万达国际影城五角场"],
+    "district": "杨浦区",
+    "address": "上海市杨浦区国宾路58号万达广场B栋3层",
+    "lng": 121.512913,
+    "lat": 31.300903,
+    "transit": "地铁10号线江湾体育场站 / 五角场站",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 64,
+    "max_area": 212.3,
+    "halls": [
+      {
+        "hall_name": "杜比影院 Dolby Cinema",
+        "category": "dolby",
+        "format": "双机激光杜比视界 HDR · 2.11:1",
+        "screen_size": "18.6m × 8.8m（163.7㎡）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 5–6 排正中（约 11–12 座）",
+        "highlight": "东北角核心王牌杜比影院，声场包裹与暗场表现俱佳。"
+      },
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_laser",
+        "format": "激光 IMAX · 1.75:1",
+        "screen_size": "20.12m × 11.5m（212.3㎡）",
+        "audio": "IMAX 环绕音响系统",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "五角场老牌大银幕 IMAX，零点场排片与上座氛围极好。"
+      }
+    ]
+  },
+  {
+    "id": "wanda-baoshan",
+    "name": "万达影城（宝山万达广场店）",
+    "brand": "万达",
+    "landmark": "宝山万达",
+    "aliases": ["万达影城宝山", "宝山万达IMAX"],
+    "district": "宝山区",
+    "address": "上海市宝山区一二八纪念路958号",
+    "lng": 121.447276,
+    "lat": 31.323817,
+    "transit": "地铁1号线共康路站步行约8分钟",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 61,
+    "max_area": 210.1,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.91:1",
+        "screen_size": "20.05m × 10.48m（210.1㎡）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "宝山核心二代激光 IMAX，210㎡ 大屏亮度和画质表现均衡。"
+      }
+    ]
+  },
+  {
+    "id": "wanda-zhoupu",
+    "name": "万达影城（周浦万达广场店）",
+    "brand": "万达",
+    "landmark": "周浦",
+    "aliases": ["万达影城周浦", "周浦万达IMAX"],
+    "district": "浦东新区",
+    "address": "上海市浦东新区年家浜路518号",
+    "lng": 121.569542,
+    "lat": 31.114507,
+    "transit": "地铁18号线繁荣路站 / 16号线周浦东站",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 60,
+    "max_area": 224.1,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX Laser XT 三代激光 · 1.92:1",
+        "screen_size": "20.75m × 10.8m（224.1㎡）",
+        "audio": "IMAX 激光环绕音响",
+        "golden_seats": "第 7–9 排正中",
+        "highlight": "浦东南部少有的 224㎡ 激光 IMAX，浦东周康片区性价比首选。"
+      }
+    ]
+  },
+  {
+    "id": "wanda-zhuanqiao",
+    "name": "万达影城（闵行颛桥万达广场店）",
+    "brand": "万达",
+    "landmark": "颛桥",
+    "aliases": ["万达影城颛桥", "万达影城闵行颛桥", "颛桥万达杜比"],
+    "district": "闵行区",
+    "address": "上海市闵行区都市路2700号",
+    "lng": 121.39841,
+    "lat": 31.10325,
+    "transit": "地铁5号线颛桥站步行或接驳",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 61,
+    "max_area": 173.0,
+    "halls": [
+      {
+        "hall_name": "杜比影院 Dolby Cinema",
+        "category": "dolby",
+        "format": "双机激光杜比视界 HDR · 2.04:1",
+        "screen_size": "18.8m × 9.2m（173.0㎡ · 293座）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 5–7 排正中",
+        "highlight": "闵行南部尺寸优秀的标准杜比影院，银幕高达 173㎡。"
+      }
+    ]
+  },
+  {
+    "id": "wanda-songjiang",
+    "name": "万达影城（松江万达广场店）",
+    "brand": "万达",
+    "landmark": "松江万达",
+    "aliases": ["万达影城松江", "松江万达IMAX"],
+    "district": "松江区",
+    "address": "上海市松江区广富林路658弄",
+    "lng": 121.242,
+    "lat": 31.0535,
+    "transit": "松江有轨电车2号线光星路站 / 9号线松江大学城站",
+    "channels": ["万达电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 53,
+    "max_area": 268.3,
+    "halls": [
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_digital",
+        "format": "IMAX Digital Xenon 数字氙灯 · 1.83:1",
+        "screen_size": "22.17m × 12.1m（268.3㎡）",
+        "audio": "IMAX 传统环绕声系统",
+        "golden_seats": "第 7–9 排正中",
+        "highlight": "松江老牌超大物理银幕（268㎡），但为数字氙灯放映机，追求极佳黑位可优先对比同区松江印象城杜比。"
+      }
+    ]
+  },
+  {
+    "id": "palace-iapm",
+    "name": "百丽宫影城（环贸 iapm 店）",
+    "brand": "百丽宫",
+    "landmark": "iapm",
+    "aliases": ["百丽宫影城环贸", "百丽宫iapm", "环贸iapmIMAX"],
+    "district": "徐汇区",
+    "address": "上海市徐汇区淮海中路999号环贸iapm商场5-6层",
+    "lng": 121.458129,
+    "lat": 31.215404,
+    "transit": "地铁1/10/12号线陕西南路站直达",
+    "channels": ["百老汇影城小程序", "猫眼", "淘票票"],
+    "tier_score": 63,
+    "max_area": 153.3,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.69–1.87:1",
+        "screen_size": "约 16.1–17.8m × 9.52m（约 153㎡）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–8 排居中",
+        "highlight": "市中心核心商圈旗舰影城，放映维护水准和观众观影氛围常年位居第一梯队。"
+      }
+    ]
+  },
+  {
+    "id": "palace-oneeast",
+    "name": "百丽宫影城（博荟广场 ONE EAST 店）",
+    "brand": "百丽宫",
+    "landmark": "博荟",
+    "aliases": ["百丽宫影城博荟", "百丽宫ONE EAST", "博荟广场IMAX"],
+    "district": "黄浦区",
+    "address": "上海市黄浦区中山南一路788号博荟广场ONE EAST B2层",
+    "lng": 121.480113,
+    "lat": 31.196828,
+    "transit": "地铁4/8号线西藏南路站 / 13号线世博会博物馆站",
+    "channels": ["百老汇影城小程序", "猫眼", "淘票票"],
+    "tier_score": 63,
+    "max_area": 197.0,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.93:1",
+        "screen_size": "19.49m × 10.11m（197.0㎡）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–8 排居中",
+        "highlight": "黄浦滨江高水准二代激光 IMAX，银幕尺寸接近 200㎡ 且环境安静。"
+      }
+    ]
+  },
+  {
+    "id": "palace-mixc",
+    "name": "百丽宫影城（上海万象城店）",
+    "brand": "百丽宫",
+    "landmark": "万象城",
+    "aliases": ["百丽宫影城万象城", "上海万象城LUXE", "上海万象城CINITY"],
+    "district": "闵行区",
+    "address": "上海市闵行区吴中路1599号上海万象城L5层",
+    "lng": 121.367017,
+    "lat": 31.17002,
+    "transit": "地铁10号线紫藤路站直达",
+    "channels": ["百老汇影城小程序", "猫眼", "淘票票"],
+    "tier_score": 61,
+    "max_area": 217.6,
+    "halls": [
+      {
+        "hall_name": "CINITY / LUXE 巨幕厅",
+        "category": "cinity_laser",
+        "format": "RGB 双机激光 + RealD 终极银幕 · 1.84:1",
+        "screen_size": "20m × 10.88m（217.6㎡）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 6–8 排居中",
+        "highlight": "217㎡ RealD 终极银幕配合双机激光，亮度和均匀度极高，闵行北片区首选。"
+      }
+    ]
+  },
+  {
+    "id": "palace-lcm",
+    "name": "百丽宫影城（LCM置汇旭辉广场店）",
+    "brand": "百丽宫",
+    "landmark": "置汇旭辉",
+    "aliases": ["百丽宫影城LCM", "百丽宫置汇旭辉", "LCMIMAX"],
+    "district": "浦东新区",
+    "address": "上海市浦东新区张杨路2389弄LCM置汇旭辉广场",
+    "lng": 121.54719,
+    "lat": 31.24832,
+    "transit": "地铁6号线北洋泾路站直达",
+    "channels": ["百老汇影城小程序", "猫眼", "淘票票"],
+    "tier_score": 55,
+    "max_area": 226.0,
+    "halls": [
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_digital",
+        "format": "IMAX Digital Xenon 数字氙灯 · 1.87:1",
+        "screen_size": "20.58m × 10.98m（226.0㎡）",
+        "audio": "IMAX 数字环绕音响",
+        "golden_seats": "第 7–9 排居中",
+        "highlight": "浦东内环外大银幕数字 IMAX，6号线直达且百丽宫维护水准在线。"
+      }
+    ]
+  },
+  {
+    "id": "palace-bund-raffles",
+    "name": "百丽宫影城（北外滩来福士店）",
+    "brand": "百丽宫",
+    "landmark": "北外滩来福士",
+    "aliases": ["百丽宫影城北外滩来福士", "百丽宫来福士杜比"],
+    "district": "虹口区",
+    "address": "上海市虹口区东大名路999号北外滩来福士",
+    "lng": 121.50718,
+    "lat": 31.25315,
+    "transit": "地铁12号线提篮桥站直达",
+    "channels": ["百老汇影城小程序", "猫眼", "淘票票"],
+    "tier_score": 58,
+    "max_area": 69.2,
+    "halls": [
+      {
+        "hall_name": "杜比影院 Dolby Cinema",
+        "category": "dolby",
+        "format": "双机激光杜比视界 HDR · 1.85:1",
+        "screen_size": "11.3m × 6.12m（约 69.2㎡）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 4–5 排居中",
+        "highlight": "精致型高品控杜比影院，影厅小巧所以实际坐姿视场角并不显小。"
+      }
+    ]
+  },
+  {
+    "id": "sfc-ganghui",
+    "name": "SFC上影影城（港汇永华IMAX激光店）",
+    "brand": "SFC上影",
+    "landmark": "港汇",
+    "aliases": ["SFC上影港汇", "港汇永华", "永华电影城", "上影影城港汇"],
+    "district": "徐汇区",
+    "address": "上海市徐汇区虹桥路1号港汇恒隆广场F6",
+    "lng": 121.437217,
+    "lat": 31.194628,
+    "transit": "地铁1/9/11号线徐家汇站直达",
+    "channels": ["SFC 上影小程序", "猫眼", "淘票票"],
+    "tier_score": 60,
+    "max_area": 119.6,
+    "halls": [
+      {
+        "hall_name": "激光 IMAX 厅",
+        "category": "imax_laser",
+        "format": "IMAX CoLA 二代激光 · 1.94:1",
+        "screen_size": "15.24m × 7.85m（119.6㎡）",
+        "audio": "IMAX 12声道激光音响",
+        "golden_seats": "第 6–7 排正中（影厅纵深适中，不宜坐太靠后）",
+        "highlight": "徐家汇核心地标老牌影城已升级二代激光 IMAX，交通极其便捷。"
+      }
+    ]
+  },
+  {
+    "id": "sfc-shijihui",
+    "name": "SFC上影影城（世纪汇永华店）",
+    "brand": "SFC上影",
+    "landmark": "世纪汇",
+    "aliases": ["SFC上影世纪汇", "世纪汇永华", "世纪汇CINITY"],
+    "district": "浦东新区",
+    "address": "上海市浦东新区世纪大道1192号世纪汇广场",
+    "lng": 121.52719,
+    "lat": 31.227446,
+    "transit": "地铁2/4/6/9号线世纪大道站直达",
+    "channels": ["SFC 上影小程序", "猫眼", "淘票票"],
+    "tier_score": 59,
+    "max_area": 124.7,
+    "halls": [
+      {
+        "hall_name": "CINITY 激光厅",
+        "category": "cinity_laser",
+        "format": "CINITY 科视 CP4450-RGB 双机激光 · 1.84:1",
+        "screen_size": "15.15m × 8.23m（124.7㎡ · 242座）",
+        "audio": "高规格全景声 + RealD 终极银幕",
+        "golden_seats": "第 5–7 排居中",
+        "highlight": "四线换乘世纪大道站直达，RealD 终极银幕+CINITY 双机激光亮度通透。"
+      }
+    ]
+  },
+  {
+    "id": "sfc-taimao",
+    "name": "SFC上影影城（金桥太茂IMAX店）",
+    "brand": "SFC上影",
+    "landmark": "金桥太茂",
+    "aliases": ["SFC上影金桥太茂", "金桥太茂IMAX"],
+    "district": "浦东新区",
+    "address": "上海市浦东新区金高路1777号金桥太茂商业广场",
+    "lng": 121.608356,
+    "lat": 31.266459,
+    "transit": "地铁9号线金吉路站 / 12号线申江路站",
+    "channels": ["SFC 上影小程序", "猫眼", "淘票票"],
+    "tier_score": 54,
+    "max_area": 270.5,
+    "halls": [
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_digital",
+        "format": "IMAX Digital Xenon 数字氙灯 · 1.74:1",
+        "screen_size": "21.68m × 12.48m（270.5㎡）",
+        "audio": "IMAX 环绕音响系统",
+        "golden_seats": "第 7–9 排居中",
+        "highlight": "浦东金桥片区 270㎡ 超大银幕 IMAX（数字氙灯）。"
+      }
+    ]
+  },
+  {
+    "id": "sfc-bingu",
+    "name": "SFC上影影城（天山缤谷IMAX店）",
+    "brand": "SFC上影",
+    "landmark": "缤谷",
+    "aliases": ["SFC上影天山缤谷", "天山缤谷IMAX", "缤谷广场IMAX"],
+    "district": "长宁区",
+    "address": "上海市长宁区天山路345号缤谷文化休闲广场",
+    "lng": 121.3905,
+    "lat": 31.2108,
+    "transit": "地铁2号线威宁路站直达",
+    "channels": ["SFC 上影小程序", "猫眼", "淘票票"],
+    "tier_score": 52,
+    "max_area": 181.1,
+    "halls": [
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_digital",
+        "format": "IMAX Digital Xenon 数字氙灯 · 1.88:1",
+        "screen_size": "18.46m × 9.81m（181.1㎡）",
+        "audio": "IMAX 环绕音响系统",
+        "golden_seats": "第 6–8 排居中",
+        "highlight": "长宁古北/天山片区老牌 IMAX，地铁2号线直达方便。"
+      }
+    ]
+  },
+  {
+    "id": "cfc-heshenghui",
+    "name": "中影国际影城（上海合生汇店）",
+    "brand": "中影国际",
+    "landmark": "合生汇",
+    "aliases": ["中影国际影城合生汇", "合生汇CINITY", "五角场合生汇影城"],
+    "district": "杨浦区",
+    "address": "上海市杨浦区翔殷路1099号合生汇",
+    "lng": 121.527,
+    "lat": 31.3032,
+    "transit": "地铁10号线五角场站直达",
+    "channels": ["中影电影通小程序", "猫眼", "淘票票"],
+    "tier_score": 63,
+    "max_area": 221.2,
+    "halls": [
+      {
+        "hall_name": "CINITY LED 巨幕厅",
+        "category": "cinity_led",
+        "format": "CINITY LED 主动发光电影屏 · 1.90:1",
+        "screen_size": "20.48m × 10.8m（221.2㎡）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 7–9 排正中",
+        "highlight": "市中心难得的 20米级 CINITY LED 主动发光巨幕 + 杜比全景声，3D 亮度极高。"
+      }
+    ]
+  },
+  {
+    "id": "cfc-qingpu",
+    "name": "中影国际影城（青浦富绅时代 CINITY LED 店）",
+    "brand": "中影国际",
+    "landmark": "富绅",
+    "aliases": ["中影国际影城青浦", "青浦富绅时代CINITY", "中影青浦CINITY LED"],
+    "district": "青浦区",
+    "address": "上海市青浦区盈港路1616弄富绅时代广场",
+    "lng": 121.12781,
+    "lat": 31.15174,
+    "transit": "地铁17号线漕盈路站周边",
+    "channels": ["中影电影通小程序", "猫眼", "淘票票"],
+    "tier_score": 63,
+    "max_area": 284.2,
+    "halls": [
+      {
+        "hall_name": "CINITY LED 巨幕厅",
+        "category": "cinity_led",
+        "format": "CINITY LED CFL-23S 主动发光透声屏 · 1.97:1",
+        "screen_size": "23.68m × 12m（284.2㎡ · 321座）",
+        "audio": "高规格沉浸式全景声",
+        "golden_seats": "第 7–9 排居中（LED 自发光视角广，中后排均通透）",
+        "highlight": "超大 23.68米 主动发光 LED 巨幕屏，如果《复联5》推 3D 场可彻底告别镜片发暗痛点。"
+      }
+    ]
+  },
+  {
+    "id": "cfc-haishangshijie",
+    "name": "中影国际影城（上海海上世界店）",
+    "brand": "中影国际",
+    "landmark": "海上世界",
+    "aliases": ["中影国际影城海上世界", "上海海上世界CINITY"],
+    "district": "宝山区",
+    "address": "上海市宝山区吴淞口路60号上海海上世界",
+    "lng": 121.503475,
+    "lat": 31.403875,
+    "transit": "地铁3号线宝杨路站 / 吴淞口国际邮轮港旁",
+    "channels": ["中影电影通小程序", "猫眼", "淘票票"],
+    "tier_score": 61,
+    "max_area": 221.2,
+    "halls": [
+      {
+        "hall_name": "CINITY LED 巨幕厅",
+        "category": "cinity_led",
+        "format": "CINITY LED 主动发光电影屏 · 1.90:1",
+        "screen_size": "20.48m × 10.8m（221.2㎡）",
+        "audio": "高规格沉浸式全景声",
+        "golden_seats": "第 7–9 排正中",
+        "highlight": "宝山滨江新建 20.48米 CINITY LED 巨幕，色彩纯度与对比度远超传统投影。"
+      }
+    ]
+  },
+  {
+    "id": "cgv-baiyulan",
+    "name": "CGV影城（白玉兰广场IMAX店）",
+    "brand": "CGV",
+    "landmark": "白玉兰",
+    "aliases": ["CGV影城白玉兰", "白玉兰广场IMAX"],
+    "district": "虹口区",
+    "address": "上海市虹口区东长治路588号上海白玉兰广场3层",
+    "lng": 121.49793,
+    "lat": 31.249351,
+    "transit": "地铁12号线国际客运中心站直达",
+    "channels": ["CGV 电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 55,
+    "max_area": 298.7,
+    "halls": [
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_digital",
+        "format": "IMAX Digital Xenon 数字氙灯 · 1.89:1",
+        "screen_size": "23.78m × 12.56m（298.7㎡ · 222座）",
+        "audio": "IMAX 环绕音响系统",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "北外滩近 300㎡ 超大 IMAX 银幕且座位数精简（222座），视野包裹感极强。"
+      }
+    ]
+  },
+  {
+    "id": "cgv-songjiang",
+    "name": "CGV影城（上海松江印象城店）",
+    "brand": "CGV",
+    "landmark": "松江印象城",
+    "aliases": ["CGV影城松江印象城", "松江印象城杜比"],
+    "district": "松江区",
+    "address": "上海市松江区广富林路1788弄上海松江印象城L4层",
+    "lng": 121.21852,
+    "lat": 31.05041,
+    "transit": "地铁9号线松江大学城站周边",
+    "channels": ["CGV 电影 App/小程序", "猫眼", "淘票票"],
+    "tier_score": 58,
+    "max_area": 92.1,
+    "halls": [
+      {
+        "hall_name": "杜比影院 Dolby Cinema",
+        "category": "dolby",
+        "format": "双机激光杜比视界 HDR · 1.85:1",
+        "screen_size": "13.05m × 7.05m（92.1㎡ · 265座）",
+        "audio": "杜比全景声 Dolby Atmos",
+        "golden_seats": "第 4–6 排正中",
+        "highlight": "松江大学城片区画质最稳的激光杜比影院，相比同区氙灯 IMAX 对比度优势明显。"
+      }
+    ]
+  },
+  {
+    "id": "ume-hongqiaotiandi",
+    "name": "UME影城（虹桥天地店）",
+    "brand": "UME",
+    "landmark": "虹桥天地",
+    "aliases": ["UME影城虹桥天地", "虹桥天地IMAX", "UME国际影城虹桥"],
+    "district": "闵行区",
+    "address": "上海市闵行区申长路688号虹桥天地",
+    "lng": 121.315438,
+    "lat": 31.193801,
+    "transit": "地铁2/10/17号线虹桥火车站直达",
+    "channels": ["猫眼", "淘票票"],
+    "tier_score": 54,
+    "max_area": 257.2,
+    "halls": [
+      {
+        "hall_name": "IMAX 厅",
+        "category": "imax_digital",
+        "format": "IMAX Digital Xenon 数字氙灯 · 1.85:1",
+        "screen_size": "21.8m × 11.8m（257.2㎡ · 208座）",
+        "audio": "IMAX 环绕音响系统",
+        "golden_seats": "第 6–8 排正中",
+        "highlight": "虹桥枢纽出站即达的 257㎡ 大银幕 IMAX，差旅或跨区聚会看首映非常方便。"
+      }
+    ]
+  }
+]
