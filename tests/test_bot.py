@@ -13,7 +13,13 @@ import urllib.parse
 from pathlib import Path
 
 from src.config import load_cinemas_config, load_movie_config
-from src.detector import StateStore, aggregate_report, decide_notification, evaluate_news_hint
+from src.detector import (
+    StateStore,
+    aggregate_report,
+    decide_midnight_watch,
+    decide_notification,
+    evaluate_news_hint,
+)
 from src.dingtalk import build_signed_webhook_url
 from src.fetchers import (
     is_flagship_midnight_cinema,
@@ -548,6 +554,109 @@ class MidnightMonitoringTests(unittest.TestCase):
         self.assertIn("寰映影城（静安大融城店）", md)
         self.assertIn("https://m.maoyan.com/shows/1001", md)
         self.assertIn("https://m.maoyan.com/cinema/movie/1474442", md)
+
+    def test_midnight_watch_silent_skip_and_error_throttling(self) -> None:
+        ordinary = MidnightCinema(
+            cinema_id=51,
+            name="上海金逸影城（静安大悦城店）",
+            price="89.9",
+            address="静安区",
+            show_times="次日00:05",
+            is_flagship=False,
+        )
+        ordinary2 = MidnightCinema(
+            cinema_id=52,
+            name="另一家普通影院",
+            price="79.9",
+            address="徐汇区",
+            show_times="次日00:05",
+            is_flagship=False,
+        )
+        flagship = MidnightCinema(
+            cinema_id=1001,
+            name="寰映影城（静安大融城店）",
+            price="139",
+            address="静安区",
+            show_times="次日00:00",
+            hall_types=["IMAX厅"],
+            is_flagship=True,
+        )
+
+        def make_watch_report(cinemas_list, prev_state, midnight_ok=True):
+            m_res = (
+                SourceResult(source="maoyan_midnight", ok=True, detail="ok")
+                if midnight_ok
+                else SourceResult(source="maoyan_midnight", ok=False, error="timeout")
+            )
+            return aggregate_report(
+                maoyan_res=SourceResult(source="maoyan", ok=True, status=STATUS_PRESALE_OPEN),
+                douban_res=SourceResult(source="douban", ok=True, status=STATUS_SCHEDULED),
+                news_res=SourceResult(source="news_rss", ok=True, detail="ok"),
+                news_items=[],
+                checked_at="2026-12-04 11:35:00",
+                midnight_res=m_res,
+                midnight_cinemas=cinemas_list,
+                midnight_date="2026-12-15",
+                prev_state=prev_state,
+            )
+
+        base = {"last_status": STATUS_PRESALE_OPEN, "last_alerted_status": STATUS_PRESALE_OPEN}
+
+        # 0 cinemas -> silent skip
+        self.assertEqual(decide_midnight_watch(make_watch_report([], base), base), ("skip", False))
+
+        # First opening -> alert with @all
+        self.assertEqual(
+            decide_midnight_watch(make_watch_report([ordinary], base), base),
+            ("midnight_alert", True),
+        )
+
+        # No new additions -> silent skip
+        alerted = {**base, "midnight_alerted": True, "known_midnight_ids": [51]}
+        self.assertEqual(
+            decide_midnight_watch(make_watch_report([ordinary], alerted), alerted),
+            ("skip", False),
+        )
+
+        # New ordinary cinema -> alert without @all
+        self.assertEqual(
+            decide_midnight_watch(make_watch_report([ordinary, ordinary2], alerted), alerted),
+            ("midnight_alert", False),
+        )
+
+        # New flagship cinema -> alert WITH @all
+        self.assertEqual(
+            decide_midnight_watch(make_watch_report([ordinary, flagship], alerted), alerted),
+            ("midnight_alert", True),
+        )
+
+        # Error throttling: 1st & 2nd consecutive errors -> skip, 3rd -> error_alert, 4th -> skip
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = StateStore(Path(tmpdir) / "state.json")
+            st = dict(alerted)
+
+            r1 = make_watch_report([], st, midnight_ok=False)
+            self.assertEqual(decide_midnight_watch(r1, st), ("skip", False))
+            st = store.save(r1, mode="skip", prev_state=st)
+            self.assertEqual(st["consecutive_midnight_errors"], 1)
+
+            r2 = make_watch_report([], st, midnight_ok=False)
+            self.assertEqual(decide_midnight_watch(r2, st), ("skip", False))
+            st = store.save(r2, mode="skip", prev_state=st)
+            self.assertEqual(st["consecutive_midnight_errors"], 2)
+
+            r3 = make_watch_report([], st, midnight_ok=False)
+            self.assertEqual(decide_midnight_watch(r3, st), ("error_alert", False))
+            st = store.save(r3, mode="error_alert", prev_state=st)
+            self.assertEqual(st["consecutive_midnight_errors"], 3)
+
+            r4 = make_watch_report([], st, midnight_ok=False)
+            self.assertEqual(decide_midnight_watch(r4, st), ("skip", False))
+
+            # Recovery resets consecutive_midnight_errors back to 0
+            r_ok = make_watch_report([ordinary], st, midnight_ok=True)
+            st = store.save(r_ok, mode="skip", prev_state=st)
+            self.assertEqual(st["consecutive_midnight_errors"], 0)
 
 
 if __name__ == "__main__":

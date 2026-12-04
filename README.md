@@ -48,17 +48,23 @@ python3 main.py --full
 相比 `cron`，`launchd` 更适合 Mac 笔记本：如果到点时电脑刚好合盖休眠，**开盖唤醒后会自动补跑一次**。
 
 ```bash
-# 默认每天 10:00 自动检查并推送到钉钉
+# 1) 每日简报任务（默认每天 10:00 自动检查并推送到钉钉）
 ./scripts/install_launchd.sh
-
 # 或者自定义时间（例如每天 09:30）
 ./scripts/install_launchd.sh --hour 9 --minute 30
 
+# 2) 白天零点场静默轮询任务（默认 09:05–23:35 每 30 分钟轮询一次，无变化不打扰，一开即 @所有人）
+./scripts/install_midnight_watch.sh
+# 如想改成每 60 分钟轮询一次：
+./scripts/install_midnight_watch.sh --interval 60
+
 # 查看定时任务状态与运行日志
 launchctl list com.avengers5watch.daily
+launchctl list com.avengers5watch.midnight
 tail -n 50 logs/launchd.log
+tail -n 50 logs/launchd_midnight.log
 
-# 卸载定时任务
+# 一键停止并卸载全部定时任务
 ./scripts/uninstall_launchd.sh
 ```
 

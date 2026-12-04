@@ -152,6 +152,27 @@ def decide_notification(
     return "daily_brief", False
 
 
+def decide_midnight_watch(
+    report: DetectionReport,
+    prev_state: dict[str, Any],
+) -> tuple[str, bool]:
+    """Routing rule for silent daytime midnight-screening polling (--watch-midnight)."""
+    if report.midnight is not None and not report.midnight.ok:
+        consecutive = int(prev_state.get("consecutive_midnight_errors") or 0) + 1
+        if consecutive == 3:
+            return "error_alert", False
+        return "skip", False
+
+    if report.midnight_cinemas:
+        if not prev_state.get("midnight_alerted"):
+            return "midnight_alert", True
+        if report.new_midnight_cinemas:
+            at_all = any(c.is_flagship for c in report.new_midnight_cinemas)
+            return "midnight_alert", at_all
+
+    return "skip", False
+
+
 class StateStore:
     """Atomic JSON persistence for deduping status alerts and tracking wish deltas."""
 
@@ -197,6 +218,13 @@ class StateStore:
         midnight_alerted = bool(prev_state.get("midnight_alerted")) or bool(
             report.midnight_cinemas
         )
+        prev_err_cnt = int(prev_state.get("consecutive_midnight_errors") or 0)
+        if report.midnight is None:
+            consecutive_err_cnt = prev_err_cnt
+        elif report.midnight.ok:
+            consecutive_err_cnt = 0
+        else:
+            consecutive_err_cnt = prev_err_cnt + 1
 
         new_state = {
             "last_status": persisted_status,
@@ -204,9 +232,10 @@ class StateStore:
             "last_checked_at": report.checked_at,
             "last_wish": persisted_wish,
             "last_pub_desc": report.pub_desc or prev_state.get("last_pub_desc", ""),
-            "last_mode": mode,
+            "last_mode": mode if mode != "skip" else prev_state.get("last_mode", ""),
             "midnight_alerted": midnight_alerted,
             "known_midnight_ids": sorted(known_ids),
+            "consecutive_midnight_errors": consecutive_err_cnt,
         }
 
         tmp_path = self.path.with_suffix(".json.tmp")
