@@ -12,7 +12,7 @@ from pathlib import Path
 from src.config import load_cinemas_config, load_dotenv, load_movie_config
 from src.detector import StateStore, aggregate_report, decide_notification
 from src.dingtalk import send_markdown
-from src.fetchers import fetch_douban, fetch_maoyan, fetch_news_rss
+from src.fetchers import fetch_douban, fetch_maoyan, fetch_maoyan_midnight, fetch_news_rss
 from src.formatter import format_dingtalk_markdown
 from src.models import (
     STATUS_PRESALE_OPEN,
@@ -20,6 +20,7 @@ from src.models import (
     STATUS_SCHEDULED,
     STATUS_UNSCHEDULED,
     DetectionReport,
+    MidnightCinema,
     NewsItem,
     SourceResult,
 )
@@ -53,6 +54,63 @@ def build_simulated_report(sim_status: str, movie_cfg: dict) -> DetectionReport:
             error="模拟异常：HTTP Error 403: Forbidden",
         )
         return aggregate_report(maoyan_res, douban_res, news_res, news_items, checked_at=now_str)
+
+    if sim_status == "midnight_open":
+        maoyan_res = SourceResult(
+            source="maoyan",
+            ok=True,
+            status=STATUS_PRESALE_OPEN,
+            detail="模拟 showst=4 | onSale=True | 2026-12-16 09:00中国大陆上映",
+            release_date="2026-12-16",
+            pub_desc="2026-12-16 09:00中国大陆上映",
+            wish_count=1315000,
+        )
+        douban_res = SourceResult(
+            source="douban",
+            ok=True,
+            status=STATUS_SCHEDULED,
+            detail="模拟 is_released=False | 2026-12-16(中国大陆)",
+            release_date="2026-12-16",
+            pub_desc="2026-12-16(中国大陆)",
+        )
+        sim_midnight = [
+            MidnightCinema(
+                cinema_id=99999,
+                name="寰映影城（静安大融城店）",
+                price="139.0",
+                address="静安区沪太路1111弄大融城1号楼3层",
+                show_times="次日00:05",
+                hall_types=["IMAX激光厅", "杜比影院"],
+                play_date="2026-12-15",
+                is_flagship=True,
+            ),
+            MidnightCinema(
+                cinema_id=51,
+                name="上海金逸影城（静安大悦城店）",
+                price="89.9",
+                address="静安区西藏北路166号大悦城南区10层",
+                show_times="次日00:05",
+                hall_types=[],
+                play_date="2026-12-15",
+                is_flagship=False,
+            ),
+        ]
+        midnight_res = SourceResult(
+            source="maoyan_midnight",
+            ok=True,
+            detail="2026-12-15 上海零点场已开售 2 家",
+        )
+        return aggregate_report(
+            maoyan_res,
+            douban_res,
+            news_res,
+            news_items,
+            checked_at=now_str,
+            midnight_res=midnight_res,
+            midnight_cinemas=sim_midnight,
+            midnight_date="2026-12-15",
+            prev_state={},
+        )
 
     rel_date = "2026-12-16" if sim_status != STATUS_UNSCHEDULED else ""
     pub_desc = "2026-12-16中国大陆上映" if sim_status != STATUS_UNSCHEDULED else ""
@@ -102,12 +160,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="强制输出/推送包含购票渠道与上海全部精选特效厅的完整攻略",
     )
     parser.add_argument(
+        "--midnight",
+        action="store_true",
+        help="强制输出/推送上海零点场预售监测报告",
+    )
+    parser.add_argument(
         "--simulate-status",
         choices=[
             STATUS_UNSCHEDULED,
             STATUS_SCHEDULED,
             STATUS_PRESALE_OPEN,
             STATUS_RELEASED,
+            "midnight_open",
             "error",
         ],
         help="离线模拟指定状态或数据源异常（常配合 --dry-run 使用）",
@@ -140,7 +204,12 @@ def main(argv: list[str] | None = None) -> int:
 
     movie_cfg = load_movie_config(args.config_dir / "movie.toml")
     cinemas = load_cinemas_config(args.config_dir / "cinemas.toml")
-    prev_state = {} if args.simulate_status else state_store.load()
+    if args.simulate_status == "midnight_open":
+        prev_state = {"last_status": STATUS_PRESALE_OPEN, "last_alerted_status": STATUS_PRESALE_OPEN}
+    elif args.simulate_status:
+        prev_state = {}
+    else:
+        prev_state = state_store.load()
 
     if args.simulate_status:
         report = build_simulated_report(args.simulate_status, movie_cfg)
@@ -148,9 +217,26 @@ def main(argv: list[str] | None = None) -> int:
         maoyan_res = fetch_maoyan(movie_cfg)
         douban_res = fetch_douban(movie_cfg)
         news_res, news_items = fetch_news_rss(movie_cfg)
-        report = aggregate_report(maoyan_res, douban_res, news_res, news_items)
+        rel_date = maoyan_res.release_date or douban_res.release_date or ""
+        midnight_res, midnight_cinemas, midnight_date = fetch_maoyan_midnight(
+            movie_cfg,
+            release_date=rel_date,
+            cinemas_cfg=cinemas,
+        )
+        report = aggregate_report(
+            maoyan_res,
+            douban_res,
+            news_res,
+            news_items,
+            midnight_res=midnight_res,
+            midnight_cinemas=midnight_cinemas,
+            midnight_date=midnight_date,
+            prev_state=prev_state,
+        )
 
-    mode, at_all = decide_notification(report, prev_state, force_full=args.full)
+    mode, at_all = decide_notification(
+        report, prev_state, force_full=args.full, force_midnight=args.midnight
+    )
     title, markdown_text = format_dingtalk_markdown(
         movie_cfg=movie_cfg,
         cinemas=cinemas,

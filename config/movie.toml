@@ -7,11 +7,13 @@ maoyan_id = 1474442
 maoyan_city_id = 10
 douban_id = "36011202"
 news_query = "复仇者联盟5 预售"
+midnight_date = "2026-12-15"
 cinema_guide_url = "https://cinema.gaoliang.me/"
 
 [links]
 v2_radar = "https://3asuka.github.io/avengers5-watch/"
-maoyan = "https://m.maoyan.com/asgard/movie/1474442"
+maoyan = "https://m.maoyan.com/cinema/movie/1474442"
+maoyan_detail = "https://m.maoyan.com/asgard/movie/1474442"
 maoyan_pc = "https://www.maoyan.com/films/1474442"
 douban = "https://movie.douban.com/subject/36011202/"
 taopiaopiao = "https://h5.m.taopiaopiao.com/app/moviemain/pages/index/index.html"

@@ -2,7 +2,7 @@
 
 零第三方依赖（纯 Python 3 标准库后端 + 纯静态前端 H5）、面向本机 Mac + 钉钉自定义群机器人的每日预售监测与上海 30km 影院定位工具：
 
-- **V1 多源预售监控**：以猫眼电影（主判定 + `asgard` 兜底）与豆瓣电影 Rexxar（交叉校验）判断是否在中国大陆定档 / 开启预售 / 正式上映；同时抓取 Google News 中文资讯作为动态摘要，并内置防误报正则（自动排除北美预售、早鸟套票、网传消息）。
+- **V1 多源预售监控 & 零点场专项追踪**：以猫眼电影（主判定 + `asgard` 兜底）与豆瓣电影 Rexxar（交叉校验）判断是否在中国大陆定档 / 开启预售 / 正式上映；同时实时轮询**上海首映前夜（12月15日）及次日 `00:xx` 零点场开售影院名单与最低票价**（首次开售或有 IMAX/杜比/CINITY 特效厅放出零点场时立刻 `@所有人` 提醒，普通影院增量静默推送）；并抓取 Google News 中文资讯作为动态摘要，内置防误报正则（自动排除北美预售、早鸟套票、网传消息）。
 - **V1 异常显式告警**：任一核心数据源遇风控、限流或结构变更时，绝不伪装成“未开预售”，而是直接在钉钉高亮告警并附上猫眼 / 淘票票 / 豆瓣一键核对链接。
 - **V2 手机端 30km 影院雷达（GitHub Pages 托管）**：
   - 在线入口：`https://3asuka.github.io/avengers5-watch/`（已集成进每次钉钉推送消息）。
@@ -32,6 +32,8 @@ cp .env.example .env
 # 2) 先做离线/本地预览（不发钉钉、不写入状态）
 python3 main.py --dry-run
 python3 main.py --dry-run --full
+python3 main.py --dry-run --midnight
+python3 main.py --dry-run --simulate-status midnight_open
 python3 main.py --dry-run --simulate-status presale_open
 python3 main.py --dry-run --simulate-status error
 

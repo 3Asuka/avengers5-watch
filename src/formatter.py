@@ -12,6 +12,7 @@ from .models import (
     STATUS_PRESALE_OPEN,
     STATUS_RELEASED,
     DetectionReport,
+    MidnightCinema,
 )
 
 
@@ -81,11 +82,52 @@ def _format_manual_links(movie_cfg: dict[str, Any]) -> str:
 
 def _format_source_health(report: DetectionReport) -> list[str]:
     """Build transparent per-source diagnostic lines."""
+    sources: list[tuple[str, Any]] = [
+        ("猫眼", report.maoyan),
+        ("豆瓣", report.douban),
+    ]
+    if report.midnight is not None:
+        sources.append(("零点场", report.midnight))
+    sources.append(("资讯RSS", report.news))
+
     lines: list[str] = []
-    for label, res in (("猫眼", report.maoyan), ("豆瓣", report.douban), ("资讯RSS", report.news)):
+    for label, res in sources:
         icon = "✅" if res.ok else "❌"
         msg = res.detail if res.ok else res.error
         lines.append(f"- {icon} **{label}**：{msg}")
+    return lines
+
+
+def _format_midnight_item(c: MidnightCinema, is_new: bool = False) -> str:
+    """Format one midnight screening cinema bullet."""
+    badges = f"{'🆕 ' if is_new else ''}{'⭐ ' if c.is_flagship else ''}"
+    price_txt = f"**{c.price}元起**" if c.price else "价格待定"
+    halls_txt = f"（{'/'.join(c.hall_types)}）" if c.hall_types else ""
+    seat_url = f"https://m.maoyan.com/shows/{c.cinema_id}"
+    addr_txt = f" ｜ {c.address}" if c.address else ""
+    return (
+        f"- {badges}**{c.name}**{halls_txt} ｜ {price_txt} ｜ "
+        f"场次：`{c.show_times}` ｜ [猫眼选座]({seat_url}){addr_txt}"
+    )
+
+
+def _format_midnight_section(
+    report: DetectionReport, max_items: int = 15, only_new: bool = False
+) -> list[str]:
+    """Build midnight premiere screening summary and cinema bullets."""
+    if report.midnight is not None and not report.midnight.ok:
+        return [f"- ⚠️ 零点场监测异常：{report.midnight.error}"]
+
+    new_ids = {c.cinema_id for c in report.new_midnight_cinemas}
+    items = list(report.new_midnight_cinemas if only_new else report.midnight_cinemas)
+    if not items:
+        day_label = report.midnight_date or "首映前夜"
+        return [f"- ⏳ 暂未监测到 {day_label} 零点场排片（持续盯防中）"]
+
+    items.sort(key=lambda c: (c.cinema_id not in new_ids, not c.is_flagship))
+    lines = [_format_midnight_item(c, is_new=(c.cinema_id in new_ids)) for c in items[:max_items]]
+    if len(items) > max_items:
+        lines.append(f"- ...其余 {len(items) - max_items} 家可在上方猫眼选座列表查看")
     return lines
 
 
@@ -210,6 +252,48 @@ def format_dingtalk_markdown(
         )
         return title, "\n".join(lines)
 
+    if mode == "midnight_alert":
+        total_cnt = len(report.midnight_cinemas)
+        new_cnt = len(report.new_midnight_cinemas)
+        new_suffix = f"，新增 {new_cnt} 家" if new_cnt else ""
+        title = (
+            f"🌙《{movie_name}》{city}零点场开售提醒（共 {total_cnt} 家{new_suffix}）"
+            if total_cnt > 0
+            else f"🌙《{movie_name}》{city}零点场监测：暂未开启（持续盯防中）"
+        )
+        lines.append(f"### 🌙《{alias}》{city}零点场开售监测")
+        if at_all:
+            lines.append("> **@所有人 零点场已开启/新增王牌特效厅放票！**  ")
+        lines.append(
+            f"- **零点场状态**：共 **{total_cnt} 家**已开售（目标日期：`{report.midnight_date or '2026-12-15'}`{f'，本次新增 **{new_cnt} 家**' if new_cnt else ''}）"
+        )
+        lines.append(f"- **快速直达**：{manual_links}")
+        lines.append(
+            f"- **手机抢票路径**：推荐直接打开 **微信「猫眼电影演出玩乐」小程序 / 支付宝「淘票票」小程序 / 「万达电影」App** 搜《{movie_name}》→ 顶部日期切 **`{report.midnight_date or '12月15日'}`** 抢零点场（钉钉内直接点链接若被限制，点右上角用系统浏览器打开）。"
+        )
+        lines.append(f"- **检测时间**：{report.checked_at}")
+
+        if report.new_midnight_cinemas:
+            lines.extend(
+                [
+                    "",
+                    "#### 🆕 本次新增零点场影院",
+                    *_format_midnight_section(report, max_items=15, only_new=True),
+                ]
+            )
+
+        lines.extend(
+            [
+                "",
+                f"#### 🎬 当前{city}已开零点场影院一览（特效厅优先）",
+                *_format_midnight_section(report, max_items=20, only_new=False),
+                "",
+                "#### 📡 数据源健康度",
+                *_format_source_health(report),
+            ]
+        )
+        return title, "\n".join(lines)
+
     if mode in ("alert_full", "full_guide"):
         if report.overall_status in (STATUS_PRESALE_OPEN, STATUS_RELEASED):
             title = f"🚨《{movie_name}》{meta['label']}｜{city}王牌影厅攻略"
@@ -254,6 +338,16 @@ def format_dingtalk_markdown(
                 f"> 硬件参数参考 [高亮影厅指南]({movie_cfg.get('cinema_guide_url', 'https://cinema.gaoliang.me/')})，点击站点可看 3D 座位坡度与视角模拟。",
                 "",
                 *_format_cinemas_section(cinemas),
+                *(
+                    [
+                        "---",
+                        f"#### 🌙 {city}零点场实时监测（{report.midnight_date or '首映前夜'}）",
+                        *_format_midnight_section(report, max_items=10),
+                        "",
+                    ]
+                    if report.midnight is not None
+                    else []
+                ),
                 "---",
                 "#### 📡 数据源状态与最新动态",
                 *_format_source_health(report),
@@ -290,6 +384,15 @@ def format_dingtalk_markdown(
         [
             f"- **快速核对/购票**：{manual_links}",
             f"- **检测时间**：{report.checked_at}",
+            *(
+                [
+                    "",
+                    f"#### 🌙 {city}零点场实时监测（共 {len(report.midnight_cinemas)} 家）",
+                    *_format_midnight_section(report, max_items=8),
+                ]
+                if report.midnight is not None
+                else []
+            ),
             "",
             "#### 📰 最新动态（已自动过滤北美/早鸟误报）",
             *_format_news_section(report, limit=3),

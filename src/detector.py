@@ -14,6 +14,7 @@ from .models import (
     STATUS_RELEASED,
     STATUS_UNKNOWN,
     DetectionReport,
+    MidnightCinema,
     NewsItem,
     SourceResult,
 )
@@ -44,8 +45,12 @@ def aggregate_report(
     news_res: SourceResult,
     news_items: list[NewsItem],
     checked_at: str | None = None,
+    midnight_res: SourceResult | None = None,
+    midnight_cinemas: list[MidnightCinema] | None = None,
+    midnight_date: str = "",
+    prev_state: dict[str, Any] | None = None,
 ) -> DetectionReport:
-    """Aggregate core sources and auxiliary news into a DetectionReport."""
+    """Aggregate core sources, midnight screenings, and auxiliary news into a DetectionReport."""
     now_str = checked_at or datetime.now(TZ_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
     errors: list[str] = []
 
@@ -53,6 +58,8 @@ def aggregate_report(
         errors.append(f"猫眼数据源异常：{maoyan_res.error}")
     if not douban_res.ok:
         errors.append(f"豆瓣数据源异常：{douban_res.error}")
+    if midnight_res is not None and not midnight_res.ok:
+        errors.append(f"猫眼零点场数据源异常：{midnight_res.error}")
     if not news_res.ok:
         errors.append(f"资讯 RSS 异常（不影响主判定）：{news_res.error}")
 
@@ -75,6 +82,15 @@ def aggregate_report(
     wish_count = maoyan_res.wish_count
     news_hint = evaluate_news_hint(news_items)
 
+    midnight_list = list(midnight_cinemas or [])
+    known_ids: set[int] = set()
+    for raw_id in (prev_state or {}).get("known_midnight_ids") or []:
+        try:
+            known_ids.add(int(raw_id))
+        except (TypeError, ValueError):
+            pass
+    new_midnight = [c for c in midnight_list if c.cinema_id not in known_ids]
+
     return DetectionReport(
         overall_status=overall_status,
         has_core_error=has_core_error,
@@ -88,6 +104,10 @@ def aggregate_report(
         pub_desc=pub_desc,
         wish_count=wish_count,
         errors=errors,
+        midnight=midnight_res,
+        midnight_date=midnight_date,
+        midnight_cinemas=midnight_list,
+        new_midnight_cinemas=new_midnight,
     )
 
 
@@ -95,6 +115,7 @@ def decide_notification(
     report: DetectionReport,
     prev_state: dict[str, Any],
     force_full: bool = False,
+    force_midnight: bool = False,
 ) -> tuple[str, bool]:
     """Decide notification template mode and whether to @all."""
     status = report.overall_status
@@ -103,6 +124,9 @@ def decide_notification(
 
     if force_full:
         return "full_guide", status in (STATUS_PRESALE_OPEN, STATUS_RELEASED)
+
+    if force_midnight:
+        return "midnight_alert", bool(report.midnight_cinemas)
 
     if status in (STATUS_PRESALE_OPEN, STATUS_RELEASED) and last_alerted != status:
         return "alert_full", True
@@ -117,6 +141,13 @@ def decide_notification(
 
     if report.has_core_error:
         return "error_alert", False
+
+    if report.midnight_cinemas:
+        if not prev_state.get("midnight_alerted"):
+            return "midnight_alert", True
+        if report.new_midnight_cinemas:
+            at_all = any(c.is_flagship for c in report.new_midnight_cinemas)
+            return "midnight_alert", at_all
 
     return "daily_brief", False
 
@@ -154,6 +185,19 @@ class StateStore:
             report.wish_count if report.wish_count is not None else prev_state.get("last_wish")
         )
 
+        known_ids: set[int] = set()
+        for raw_id in prev_state.get("known_midnight_ids") or []:
+            try:
+                known_ids.add(int(raw_id))
+            except (TypeError, ValueError):
+                pass
+        if report.midnight is not None and report.midnight.ok:
+            known_ids.update(c.cinema_id for c in report.midnight_cinemas)
+
+        midnight_alerted = bool(prev_state.get("midnight_alerted")) or bool(
+            report.midnight_cinemas
+        )
+
         new_state = {
             "last_status": persisted_status,
             "last_alerted_status": last_alerted,
@@ -161,6 +205,8 @@ class StateStore:
             "last_wish": persisted_wish,
             "last_pub_desc": report.pub_desc or prev_state.get("last_pub_desc", ""),
             "last_mode": mode,
+            "midnight_alerted": midnight_alerted,
+            "known_midnight_ids": sorted(known_ids),
         }
 
         tmp_path = self.path.with_suffix(".json.tmp")

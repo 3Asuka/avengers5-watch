@@ -15,7 +15,13 @@ from pathlib import Path
 from src.config import load_cinemas_config, load_movie_config
 from src.detector import StateStore, aggregate_report, decide_notification, evaluate_news_hint
 from src.dingtalk import build_signed_webhook_url
-from src.fetchers import parse_douban_payload, parse_maoyan_payload, parse_news_rss_xml
+from src.fetchers import (
+    is_flagship_midnight_cinema,
+    parse_douban_payload,
+    parse_maoyan_midnight_cinemas,
+    parse_maoyan_payload,
+    parse_news_rss_xml,
+)
 from src.formatter import _build_v2_radar_url, format_dingtalk_markdown
 from src.models import (
     STATUS_PRESALE_OPEN,
@@ -23,6 +29,7 @@ from src.models import (
     STATUS_SCHEDULED,
     STATUS_UNKNOWN,
     STATUS_UNSCHEDULED,
+    MidnightCinema,
     NewsItem,
     SourceResult,
 )
@@ -399,6 +406,148 @@ class DingTalkAndFormatterTests(unittest.TestCase):
             os.environ.pop("AMAP_WEB_KEY", None)
             if prev is not None:
                 os.environ["AMAP_WEB_KEY"] = prev
+
+
+class MidnightMonitoringTests(unittest.TestCase):
+    def test_parse_midnight_cinemas_and_flagship_detection(self) -> None:
+        cinemas_cfg = load_cinemas_config(PROJECT_ROOT / "config" / "cinemas.toml")
+        payload = json.dumps(
+            {
+                "paging": {"hasMore": False},
+                "cinemas": [
+                    {
+                        "id": 51,
+                        "nm": "上海金逸影城（静安大悦城店）",
+                        "sellPrice": "89.9",
+                        "addr": "静安区西藏北路166号",
+                        "showTimes": "次日00:05",
+                        "tag": {"hallTypeVOList": []},
+                    },
+                    {
+                        "id": 1001,
+                        "nm": "寰映影城（静安大融城店）",
+                        "sellPrice": "139",
+                        "addr": "静安区沪太路1111弄",
+                        "showTimes": "次日00:00",
+                        "tag": {"hallTypeVOList": [{"name": "IMAX厅"}, {"name": "杜比影院"}]},
+                    },
+                    {
+                        "id": 2002,
+                        "nm": "某普通影城（非零点时段）",
+                        "sellPrice": "45",
+                        "addr": "浦东新区",
+                        "showTimes": "09:30 | 12:15",
+                        "tag": {"hallTypeVOList": []},
+                    },
+                ],
+            }
+        )
+        items, has_more, err = parse_maoyan_midnight_cinemas(
+            payload, play_date="2026-12-15", only_after_midnight=False, cinemas_cfg=cinemas_cfg
+        )
+        self.assertEqual(err, "")
+        self.assertFalse(has_more)
+        self.assertEqual([c.cinema_id for c in items], [51, 1001])
+        self.assertFalse(items[0].is_flagship)
+        self.assertTrue(items[1].is_flagship)
+        self.assertEqual(items[1].hall_types, ["IMAX厅", "杜比影院"])
+
+        # Release-day midnight check should ONLY keep 00:xx shows
+        items_rel, _, _ = parse_maoyan_midnight_cinemas(
+            json.dumps(
+                {
+                    "paging": {"hasMore": False},
+                    "cinemas": [
+                        {"id": 1, "nm": "A", "showTimes": "09:00 | 12:00", "tag": {}},
+                        {"id": 2, "nm": "B", "showTimes": "00:05 | 09:00", "tag": {}},
+                    ],
+                }
+            ),
+            play_date="2026-12-16",
+            only_after_midnight=True,
+        )
+        self.assertEqual([c.cinema_id for c in items_rel], [2])
+
+        self.assertFalse(is_flagship_midnight_cinema("苏宁影城（五角场杜比全景声店）", ["杜比全景声厅"]))
+        self.assertTrue(is_flagship_midnight_cinema("万达影城（五角场万达广场店）", []))
+
+    def test_midnight_state_routing_and_dedup(self) -> None:
+        ordinary = MidnightCinema(
+            cinema_id=51,
+            name="上海金逸影城（静安大悦城店）",
+            price="89.9",
+            address="静安区西藏北路166号",
+            show_times="次日00:05",
+            is_flagship=False,
+        )
+        ordinary2 = MidnightCinema(
+            cinema_id=52,
+            name="另一家普通影院",
+            price="79.9",
+            address="徐汇区",
+            show_times="次日00:05",
+            is_flagship=False,
+        )
+        flagship = MidnightCinema(
+            cinema_id=1001,
+            name="寰映影城（静安大融城店）",
+            price="139",
+            address="静安区沪太路1111弄",
+            show_times="次日00:00",
+            hall_types=["IMAX厅"],
+            is_flagship=True,
+        )
+
+        def make_report(cinemas_list, prev_state):
+            return aggregate_report(
+                maoyan_res=SourceResult(source="maoyan", ok=True, status=STATUS_PRESALE_OPEN),
+                douban_res=SourceResult(source="douban", ok=True, status=STATUS_SCHEDULED),
+                news_res=SourceResult(source="news_rss", ok=True, detail="ok"),
+                news_items=[],
+                checked_at="2026-12-04 11:05:00",
+                midnight_res=SourceResult(source="maoyan_midnight", ok=True, detail="ok"),
+                midnight_cinemas=cinemas_list,
+                midnight_date="2026-12-15",
+                prev_state=prev_state,
+            )
+
+        # 1. First detection of midnight screenings -> midnight_alert + isAtAll=True
+        prev1 = {"last_status": STATUS_PRESALE_OPEN, "last_alerted_status": STATUS_PRESALE_OPEN}
+        rep1 = make_report([ordinary], prev1)
+        self.assertEqual(decide_notification(rep1, prev1), ("midnight_alert", True))
+
+        # 2. Same list next time -> daily_brief (no spam)
+        prev2 = {**prev1, "midnight_alerted": True, "known_midnight_ids": [51]}
+        rep2 = make_report([ordinary], prev2)
+        self.assertEqual(decide_notification(rep2, prev2), ("daily_brief", False))
+
+        # 3. New ordinary cinema added -> midnight_alert without @all
+        rep3 = make_report([ordinary, ordinary2], prev2)
+        self.assertEqual([c.cinema_id for c in rep3.new_midnight_cinemas], [52])
+        self.assertEqual(decide_notification(rep3, prev2), ("midnight_alert", False))
+
+        # 4. New flagship IMAX/Dolby cinema added -> midnight_alert WITH @all
+        prev4 = {**prev1, "midnight_alerted": True, "known_midnight_ids": [51, 52]}
+        rep4 = make_report([ordinary, ordinary2, flagship], prev4)
+        self.assertEqual(decide_notification(rep4, prev4), ("midnight_alert", True))
+
+        # 5. StateStore persists midnight_alerted & known_midnight_ids
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = StateStore(Path(tmpdir) / "state.json")
+            saved = store.save(rep4, mode="midnight_alert", prev_state=prev4)
+            self.assertTrue(saved["midnight_alerted"])
+            self.assertEqual(saved["known_midnight_ids"], [51, 52, 1001])
+
+        # 6. Formatter renders midnight_alert cleanly
+        movie_cfg = load_movie_config(PROJECT_ROOT / "config" / "movie.toml")
+        cinemas_cfg = load_cinemas_config(PROJECT_ROOT / "config" / "cinemas.toml")
+        title, md = format_dingtalk_markdown(
+            movie_cfg, cinemas_cfg, rep4, prev4, mode="midnight_alert", at_all=True
+        )
+        self.assertIn("零点场开售提醒", title)
+        self.assertIn("寰映影城（静安大融城店）", md)
+        self.assertIn("https://m.maoyan.com/shows/1001", md)
+        self.assertIn("https://m.maoyan.com/cinema/movie/1474442", md)
 
 
 if __name__ == "__main__":

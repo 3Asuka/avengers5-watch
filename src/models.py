@@ -39,6 +39,20 @@ class NewsItem:
 
 
 @dataclass
+class MidnightCinema:
+    """Shanghai cinema currently selling midnight premiere screenings."""
+
+    cinema_id: int
+    name: str
+    price: str
+    address: str
+    show_times: str
+    hall_types: list[str] = field(default_factory=list)
+    play_date: str = ""
+    is_flagship: bool = False
+
+
+@dataclass
 class SourceResult:
     """Result returned by a single data source fetcher."""
 
@@ -69,3 +83,7 @@ class DetectionReport:
     pub_desc: str = ""
     wish_count: int | None = None
     errors: list[str] = field(default_factory=list)
+    midnight: SourceResult | None = None
+    midnight_date: str = ""
+    midnight_cinemas: list[MidnightCinema] = field(default_factory=list)
+    new_midnight_cinemas: list[MidnightCinema] = field(default_factory=list)

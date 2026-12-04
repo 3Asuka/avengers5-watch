@@ -191,7 +191,7 @@ function buildLinksForCinema(name, lng, lat) {
   const kw = encodeURIComponent(name);
   return {
     maoyan_cinema: `https://m.maoyan.com/apollo/search?searchtype=cinema&kw=${kw}`,
-    maoyan_movie: "https://m.maoyan.com/asgard/movie/1474442",
+    maoyan_movie: "https://m.maoyan.com/cinema/movie/1474442",
     taopiaopiao: "https://h5.m.taopiaopiao.com/app/moviemain/pages/index/index.html",
     amap_nav: `https://uri.amap.com/marker?position=${lng},${lat}&name=${kw}&coordinate=gaode&callnative=1`,
     cinema_guide: "https://cinema.gaoliang.me/",

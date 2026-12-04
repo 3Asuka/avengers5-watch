@@ -6,11 +6,12 @@ import email.utils
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from .models import (
@@ -18,6 +19,7 @@ from .models import (
     STATUS_RELEASED,
     STATUS_SCHEDULED,
     STATUS_UNSCHEDULED,
+    MidnightCinema,
     NewsItem,
     SourceResult,
 )
@@ -46,15 +48,38 @@ def _build_opener() -> urllib.request.OpenerDirector:
     return urllib.request.build_opener()
 
 
-def _http_get_text(url: str, headers: dict[str, str] | None = None, timeout: int = 12) -> str:
-    """Perform HTTP GET and return decoded UTF-8 text."""
-    req = urllib.request.Request(url, headers=headers or {"User-Agent": DESKTOP_UA})
+def _http_request_text(
+    url: str,
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 12,
+) -> str:
+    """Perform HTTP request and return decoded UTF-8 text."""
+    req = urllib.request.Request(url, data=data, headers=headers or {"User-Agent": DESKTOP_UA})
     opener = _build_opener()
     with opener.open(req, timeout=timeout) as resp:
         status = getattr(resp, "status", 200)
         if status >= 400:
             raise urllib.error.HTTPError(url, status, f"HTTP {status}", resp.headers, None)
         return resp.read().decode("utf-8", errors="replace")
+
+
+def _http_get_text(url: str, headers: dict[str, str] | None = None, timeout: int = 12) -> str:
+    """Perform HTTP GET and return decoded UTF-8 text."""
+    return _http_request_text(url, headers=headers, timeout=timeout)
+
+
+def _http_post_form(
+    url: str,
+    form_data: dict[str, Any],
+    headers: dict[str, str] | None = None,
+    timeout: int = 12,
+) -> str:
+    """Perform HTTP POST with x-www-form-urlencoded body."""
+    merged_headers = {"User-Agent": MOBILE_UA, **(headers or {})}
+    merged_headers["Content-Type"] = "application/x-www-form-urlencoded"
+    encoded = urllib.parse.urlencode(form_data).encode("utf-8")
+    return _http_request_text(url, data=encoded, headers=merged_headers, timeout=timeout)
 
 
 def parse_maoyan_payload(
@@ -355,4 +380,252 @@ def fetch_news_rss(
             detail=f"抓取到 {len(items)} 条最新相关资讯",
         ),
         items,
+    )
+
+
+FLAGSHIP_HALL_KEYWORDS = ("IMAX", "DOLBY CINEMA", "杜比影院", "CINITY", "LUXE")
+FLAGSHIP_LANDMARK_KEYWORDS = (
+    "大融城",
+    "上海影城",
+    "正大乐",
+    "正大广场",
+    "太阳宫",
+    "长风大悦城",
+    "环贸",
+    "iapm",
+    "富绅",
+    "五角场万达",
+    "合生汇",
+    "港汇",
+    "博荟",
+    "万象城",
+    "荟聚",
+    "久光",
+    "世纪汇",
+)
+MIDNIGHT_TIME_RE = re.compile(r"(?:次日\s*00:|(?:^|[|\s])00:|23:5)")
+AFTER_MIDNIGHT_ONLY_RE = re.compile(r"(?:^|[|\s])00:")
+
+
+def is_flagship_midnight_cinema(
+    name: str,
+    hall_types: list[str] | None = None,
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+) -> bool:
+    """Return True if cinema matches IMAX/Dolby Cinema/CINITY/LUXE or configured flagship malls."""
+    combined_upper = " ".join([name, *(hall_types or [])]).upper()
+    if any(kw in combined_upper for kw in FLAGSHIP_HALL_KEYWORDS):
+        return True
+
+    lower_name = name.lower()
+    if any(kw.lower() in lower_name for kw in FLAGSHIP_LANDMARK_KEYWORDS):
+        return True
+
+    for item in cinemas_cfg or []:
+        cfg_name = str(item.get("name") or "")
+        # Extract branch token inside parentheses if present (e.g. 静安大融城店 -> 静安大融城)
+        branch = re.sub(r"[（）()]", " ", cfg_name)
+        for token in branch.split():
+            clean = token.replace("店", "").strip()
+            if len(clean) >= 3 and clean in name:
+                return True
+    return False
+
+
+def parse_maoyan_midnight_cinemas(
+    payload_text: str,
+    play_date: str,
+    only_after_midnight: bool = False,
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+) -> tuple[list[MidnightCinema], bool, str]:
+    """Parse Maoyan /ajax/movie cinema list payload for midnight screening candidates."""
+    stripped = payload_text.lstrip()
+    if not stripped or stripped.startswith("<"):
+        return [], False, "疑似触发猫眼排片风控/返回非JSON内容"
+    try:
+        data = json.loads(payload_text)
+    except json.JSONDecodeError as exc:
+        return [], False, f"猫眼排片 JSON 解析失败: {exc}"
+
+    if not isinstance(data, dict) or "cinemas" not in data:
+        return [], False, "猫眼排片响应缺少 cinemas 字段"
+
+    raw_cinemas = data.get("cinemas") or []
+    if not isinstance(raw_cinemas, list):
+        return [], False, "猫眼排片 cinemas 字段格式异常"
+
+    has_more = bool((data.get("paging") or {}).get("hasMore"))
+    results: list[MidnightCinema] = []
+
+    for row in raw_cinemas:
+        if not isinstance(row, dict):
+            continue
+        cid_raw = row.get("id")
+        try:
+            cinema_id = int(cid_raw)
+        except (TypeError, ValueError):
+            continue
+
+        name = str(row.get("nm") or "").strip()
+        if not name:
+            continue
+
+        show_times = str(row.get("showTimes") or "").strip()
+        if only_after_midnight:
+            if not show_times or not AFTER_MIDNIGHT_ONLY_RE.search(show_times):
+                continue
+        else:
+            if show_times and not MIDNIGHT_TIME_RE.search(show_times):
+                continue
+
+        tag = row.get("tag") if isinstance(row.get("tag"), dict) else {}
+        hall_types: list[str] = []
+        vo_list = tag.get("hallTypeVOList")
+        if isinstance(vo_list, list) and vo_list:
+            hall_types = [
+                str(vo.get("name")).strip()
+                for vo in vo_list
+                if isinstance(vo, dict) and vo.get("name")
+            ]
+        elif isinstance(tag.get("hallType"), list):
+            hall_types = [str(x).strip() for x in tag["hallType"] if x]
+
+        price = str(row.get("sellPrice") or "").strip()
+        address = str(row.get("addr") or "").strip()
+        is_flagship = is_flagship_midnight_cinema(name, hall_types, cinemas_cfg=cinemas_cfg)
+
+        results.append(
+            MidnightCinema(
+                cinema_id=cinema_id,
+                name=name,
+                price=price,
+                address=address,
+                show_times=show_times or "已放零点场排片",
+                hall_types=hall_types,
+                play_date=play_date,
+                is_flagship=is_flagship,
+            )
+        )
+
+    return results, has_more, ""
+
+
+def _resolve_midnight_date(movie_cfg: dict[str, Any], release_date: str) -> str:
+    """Resolve pre-release evening date (midnight_date config or release_date - 1 day)."""
+    configured = str(movie_cfg.get("midnight_date") or "").strip()
+    if configured:
+        return configured[:10]
+    if release_date:
+        try:
+            rel_day = date.fromisoformat(release_date[:10])
+            return (rel_day - timedelta(days=1)).isoformat()
+        except ValueError:
+            pass
+    return ""
+
+
+def _price_sort_key(price_str: str) -> float:
+    try:
+        return float(price_str)
+    except (TypeError, ValueError):
+        return 9999.0
+
+
+def fetch_maoyan_midnight(
+    movie_cfg: dict[str, Any],
+    release_date: str = "",
+    cinemas_cfg: list[dict[str, Any]] | None = None,
+    max_pages: int = 10,
+    timeout: int = 12,
+) -> tuple[SourceResult, list[MidnightCinema], str]:
+    """Fetch Shanghai cinemas currently selling midnight screenings on Maoyan."""
+    midnight_date = _resolve_midnight_date(movie_cfg, release_date)
+    if not midnight_date:
+        return (
+            SourceResult(
+                source="maoyan_midnight",
+                ok=True,
+                detail="尚未定档，暂不查询零点场",
+            ),
+            [],
+            "",
+        )
+
+    maoyan_id = int(movie_cfg["maoyan_id"])
+    city_id = int(movie_cfg.get("maoyan_city_id", 10))
+    headers = {"Referer": f"https://m.maoyan.com/asgard/movie/{maoyan_id}"}
+
+    def query_day(day: str, pages: int, only_after_midnight: bool) -> list[MidnightCinema]:
+        collected: list[MidnightCinema] = []
+        offset = 0
+        for _ in range(pages):
+            ts_ms = round(time.time() * 1000)
+            url = f"https://m.maoyan.com/ajax/movie?forceUpdate={ts_ms}"
+            form = {
+                "movieId": maoyan_id,
+                "day": day,
+                "offset": offset,
+                "limit": 20,
+                "districtId": -1,
+                "lineId": -1,
+                "hallType": -1,
+                "brandId": -1,
+                "serviceId": -1,
+                "areaId": -1,
+                "stationId": -1,
+                "item": "",
+                "updateShowDay": "false",
+                "reqId": ts_ms,
+                "cityId": city_id,
+            }
+            body = _http_post_form(url, form, headers=headers, timeout=timeout)
+            items, has_more, err = parse_maoyan_midnight_cinemas(
+                body,
+                play_date=day,
+                only_after_midnight=only_after_midnight,
+                cinemas_cfg=cinemas_cfg,
+            )
+            if err:
+                raise RuntimeError(err)
+            collected.extend(items)
+            raw_len = len(json.loads(body).get("cinemas") or [])
+            if not has_more or raw_len == 0:
+                break
+            offset += raw_len
+        return collected
+
+    try:
+        candidates = query_day(midnight_date, max_pages, only_after_midnight=False)
+        rel_day = release_date[:10] if release_date else ""
+        if rel_day and rel_day != midnight_date:
+            candidates.extend(query_day(rel_day, max_pages, only_after_midnight=True))
+    except Exception as exc:
+        return (
+            SourceResult(
+                source="maoyan_midnight",
+                ok=False,
+                error=f"零点场查询失败: {exc}",
+            ),
+            [],
+            midnight_date,
+        )
+
+    deduped: dict[int, MidnightCinema] = {}
+    for item in candidates:
+        if item.cinema_id not in deduped:
+            deduped[item.cinema_id] = item
+
+    ordered = sorted(
+        deduped.values(),
+        key=lambda c: (not c.is_flagship, _price_sort_key(c.price), c.name),
+    )
+    city_name = movie_cfg.get("city_name", "上海")
+    return (
+        SourceResult(
+            source="maoyan_midnight",
+            ok=True,
+            detail=f"{midnight_date} {city_name}零点场已开售 {len(ordered)} 家",
+        ),
+        ordered,
+        midnight_date,
     )
