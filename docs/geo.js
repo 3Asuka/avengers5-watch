@@ -88,6 +88,28 @@ export function parseLocationStr(locStr) {
   return { lng, lat };
 }
 
+export const BRAND_SYNONYMS = {
+  "寰映": ["寰映", "hoyts"],
+  "上海影城": ["上海影城", "sho"],
+  "正大": ["正大乐", "正大"],
+  "华谊兄弟": ["华谊兄弟", "华谊"],
+  "万达": ["万达"],
+  "百丽宫": ["百丽宫", "palace"],
+  "SFC上影": ["sfc", "上影", "永华"],
+  "中影国际": ["中影"],
+  "CGV": ["cgv"],
+  "UME": ["ume"],
+};
+
+const NOISE_POI_RE =
+  /(私人影院|私人影咖|点播影院|公益电影放映点|家庭影院|vr影院|足浴|家电|电器|^(imax|dolby|cinity)\s*[(（])/i;
+
+function hasBrandMatch(normPoi, brand) {
+  if (!brand) return false;
+  const tokens = BRAND_SYNONYMS[brand] || [brand];
+  return tokens.some((tok) => normPoi.includes(normalizeName(tok)));
+}
+
 function inferTagsFromName(name) {
   const upper = String(name || "").toUpperCase();
   const categories = [];
@@ -139,16 +161,19 @@ export function matchPremiumCinema(poi, premiumList) {
       return prem;
     }
 
-    const normBrand = normalizeName(prem.brand);
+    const brandHit = hasBrandMatch(normPoi, prem.brand);
+    if (!brandHit) {
+      continue;
+    }
+
     const normLandmark = normalizeName(prem.landmark);
-    const brandHit = normBrand && normPoi.includes(normBrand);
     const landmarkHit =
       normLandmark && (normPoi.includes(normLandmark) || normAddr.includes(normLandmark));
 
-    if (brandHit && landmarkHit) {
+    if (landmarkHit) {
       return prem;
     }
-    if (dist !== null && dist <= 450 && (brandHit || landmarkHit)) {
+    if (dist !== null && dist <= 450) {
       return prem;
     }
   }
@@ -173,6 +198,47 @@ function buildLinksForCinema(name, lng, lat) {
   };
 }
 
+function buildCuratedItem(prem, poi, coords, distanceM) {
+  const categories = [...new Set((prem.halls || []).map((h) => h.category))];
+  const displayName = (poi && poi.name) || prem.name;
+  const item = {
+    id: prem.id,
+    name: displayName,
+    curated_name: prem.name,
+    district: (poi && typeof poi.adname === "string" && poi.adname) || prem.district || "",
+    address:
+      poi && typeof poi.address === "string" && poi.address ? poi.address : prem.address || "",
+    lng: coords.lng,
+    lat: coords.lat,
+    distance_m: distanceM,
+    match_type: "curated",
+    tier_score: prem.tier_score ?? 60,
+    max_area: prem.max_area ?? 0,
+    transit: prem.transit || "",
+    channels: prem.channels || ["猫眼", "淘票票"],
+    halls: prem.halls || [],
+    categories,
+    inferred_labels: [],
+    tel: poi && typeof poi.tel === "string" ? poi.tel : "",
+    links: buildLinksForCinema(displayName, coords.lng, coords.lat),
+  };
+  item.recommend_score = computeRecommendScore(item);
+  return item;
+}
+
+function isBetterCuratedPoiName(candidateName, existingName, brand) {
+  const hasZh = (s) => /[\u4e00-\u9fff]/.test(String(s || ""));
+  const candZh = hasZh(candidateName);
+  const existZh = hasZh(existingName);
+  if (candZh !== existZh) return candZh;
+  if (brand) {
+    const candBrand = String(candidateName || "").includes(brand);
+    const existBrand = String(existingName || "").includes(brand);
+    if (candBrand !== existBrand) return candBrand;
+  }
+  return false;
+}
+
 /**
  * Merge Amap POI results with curated Shanghai premium halls within radiusMeters.
  */
@@ -184,9 +250,12 @@ export function mergeAmapWithPremium(
   radiusMeters = 30000
 ) {
   const seenKeys = new Set();
+  const curatedIndexById = new Map();
   const merged = [];
 
   for (const poi of pois || []) {
+    if (!poi?.name || NOISE_POI_RE.test(poi.name)) continue;
+
     const coords = parseLocationStr(poi?.location);
     if (!coords) continue;
 
@@ -199,29 +268,16 @@ export function mergeAmapWithPremium(
 
     const matched = matchPremiumCinema(poi, premiumList);
     if (matched) {
-      const categories = [...new Set((matched.halls || []).map((h) => h.category))];
-      const item = {
-        id: matched.id || dedupKey,
-        name: poi.name || matched.name,
-        curated_name: matched.name,
-        district: poi.adname || matched.district || "",
-        address: poi.address && typeof poi.address === "string" ? poi.address : matched.address,
-        lng: coords.lng,
-        lat: coords.lat,
-        distance_m: distanceM,
-        match_type: "curated",
-        tier_score: matched.tier_score ?? 60,
-        max_area: matched.max_area ?? 0,
-        transit: matched.transit || "",
-        channels: matched.channels || ["猫眼", "淘票票"],
-        halls: matched.halls || [],
-        categories,
-        inferred_labels: [],
-        tel: typeof poi.tel === "string" ? poi.tel : "",
-        links: buildLinksForCinema(poi.name || matched.name, coords.lng, coords.lat),
-      };
-      item.recommend_score = computeRecommendScore(item);
-      merged.push(item);
+      const candidate = buildCuratedItem(matched, poi, coords, distanceM);
+      if (curatedIndexById.has(matched.id)) {
+        const existingIdx = curatedIndexById.get(matched.id);
+        if (isBetterCuratedPoiName(candidate.name, merged[existingIdx].name, matched.brand)) {
+          merged[existingIdx] = candidate;
+        }
+      } else {
+        curatedIndexById.set(matched.id, merged.length);
+        merged.push(candidate);
+      }
       continue;
     }
 
@@ -249,6 +305,15 @@ export function mergeAmapWithPremium(
     };
     item.recommend_score = computeRecommendScore(item);
     merged.push(item);
+  }
+
+  // Union any curated Shanghai flagship halls within radius that fell beyond Amap's 200-item cap
+  for (const prem of premiumList || []) {
+    if (curatedIndexById.has(prem.id)) continue;
+    const distanceM = haversineMeters(originLng, originLat, prem.lng, prem.lat);
+    if (distanceM > radiusMeters) continue;
+    curatedIndexById.set(prem.id, merged.length);
+    merged.push(buildCuratedItem(prem, null, { lng: prem.lng, lat: prem.lat }, distanceM));
   }
 
   return merged;

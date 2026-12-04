@@ -150,7 +150,26 @@ function formatAmapError(data) {
   return `高德接口提示异常（${info} ${infocode}），已回退到内置 28 家精选特效厅。`;
 }
 
-async function fetchAmapAround(key, lng, lat, radiusMeters) {
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchAmapPageWithRetry(url) {
+  const resp = await fetch(url);
+  const data = await resp.json();
+  if (
+    data.status !== "1" &&
+    (String(data.infocode) === "10021" ||
+      String(data.info || "").includes("CUQPS_HAS_EXCEEDED_THE_LIMIT"))
+  ) {
+    await sleepMs(1100);
+    const retryResp = await fetch(url);
+    return retryResp.json();
+  }
+  return data;
+}
+
+async function fetchAmapAround(key, lng, lat, radiusMeters, onProgress) {
   const cacheKey = `${lng.toFixed(3)},${lat.toFixed(3)}_${radiusMeters}_${key.slice(-6)}`;
   const cached = state.cache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
@@ -161,8 +180,8 @@ async function fetchAmapAround(key, lng, lat, radiusMeters) {
   const buildUrl = (page) =>
     `https://restapi.amap.com/v3/place/around?key=${encodeURIComponent(key)}&location=${lng},${lat}&types=080601&radius=${radiusMeters}&offset=${offset}&page=${page}&sortrule=distance&output=json`;
 
-  const firstResp = await fetch(buildUrl(1));
-  const firstData = await firstResp.json();
+  if (onProgress) onProgress(1, 1);
+  const firstData = await fetchAmapPageWithRetry(buildUrl(1));
   if (firstData.status !== "1") {
     throw new Error(formatAmapError(firstData));
   }
@@ -171,20 +190,20 @@ async function fetchAmapAround(key, lng, lat, radiusMeters) {
   const totalCount = Math.min(200, Number(firstData.count || allPois.length));
   const totalPages = Math.min(8, Math.ceil(totalCount / offset));
 
-  if (totalPages > 1 && allPois.length >= offset) {
-    const pageRequests = [];
-    for (let p = 2; p <= totalPages; p += 1) {
-      pageRequests.push(
-        fetch(buildUrl(p))
-          .then((r) => r.json())
-          .catch(() => null)
-      );
-    }
-    const restPages = await Promise.all(pageRequests);
-    for (const pageData of restPages) {
+  // Paced sequential fetching stays safely under Amap's 3 QPS personal-tier limit
+  for (let p = 2; p <= totalPages; p += 1) {
+    if (allPois.length < (p - 1) * offset) break;
+    await sleepMs(360);
+    if (onProgress) onProgress(p, totalPages);
+    try {
+      const pageData = await fetchAmapPageWithRetry(buildUrl(p));
       if (pageData && pageData.status === "1" && Array.isArray(pageData.pois)) {
         allPois.push(...pageData.pois);
+      } else {
+        break;
       }
+    } catch {
+      break;
     }
   }
 
@@ -239,7 +258,14 @@ async function refreshCinemas() {
         state.amapKey,
         state.origin.lng,
         state.origin.lat,
-        state.radiusMeters
+        state.radiusMeters,
+        (page, total) => {
+          const radiusKm = Math.round(state.radiusMeters / 1000);
+          els.statsBar.textContent =
+            total > 1
+              ? `正在通过高德检索 ${radiusKm}km 影院（第 ${page}/${total} 页）...`
+              : `正在通过高德检索 ${radiusKm}km 影院...`;
+        }
       );
       state.rawCinemas = mergeAmapWithPremium(
         pois,

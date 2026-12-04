@@ -107,9 +107,46 @@ test("matchPremiumCinema accurately matches Amap POIs and avoids false positives
     premiumHalls
   );
   assert.equal(ordinary, null);
+
+  // Different brands in the same landmark mall MUST NOT cross-match
+  assert.equal(
+    matchPremiumCinema(
+      {
+        name: "苏宁影城(上海五角场店)",
+        address: "邯郸路585号",
+        location: "121.5129,31.3008",
+      },
+      premiumHalls
+    ),
+    null
+  );
+  assert.equal(
+    matchPremiumCinema(
+      {
+        name: "江南故事影院(白玉兰广场店)",
+        address: "东长治路588号",
+        location: "121.4979,31.2493",
+      },
+      premiumHalls
+    ),
+    null
+  );
+
+  // Brand synonym match: palace -> 百丽宫
+  assert.equal(
+    matchPremiumCinema(
+      {
+        name: "palace(环贸iapm商场店)",
+        address: "淮海中路999号",
+        location: "121.4581,31.2154",
+      },
+      premiumHalls
+    )?.id,
+    "palace-iapm"
+  );
 });
 
-test("mergeAmapWithPremium deduplicates, filters 30km radius, sorts, and filters categories", () => {
+test("mergeAmapWithPremium deduplicates, filters noise, unions flagships, sorts, and filters", () => {
   const origin = { lng: 121.473701, lat: 31.230416 }; // People's Square
   const pois = [
     {
@@ -136,6 +173,48 @@ test("mergeAmapWithPremium deduplicates, filters 30km radius, sorts, and filters
       tel: [],
     },
     {
+      id: "poi_palace_en",
+      name: "palace(环贸iapm商场店)",
+      adname: "徐汇区",
+      address: "淮海中路999号",
+      location: "121.4581,31.2154",
+    },
+    {
+      id: "poi_palace_zh",
+      name: "百丽宫影城(上海环贸店)",
+      adname: "徐汇区",
+      address: "淮海中路999号",
+      location: "121.4581,31.2154",
+    },
+    {
+      id: "poi_imax_subhall",
+      name: "imax(环贸iapm商场店)",
+      adname: "徐汇区",
+      address: "淮海中路999号",
+      location: "121.4581,31.2154",
+    },
+    {
+      id: "poi_noise_private",
+      name: "某私人影院(人民广场店)",
+      adname: "黄浦区",
+      address: "南京东路1号",
+      location: "121.4740,31.2310",
+    },
+    {
+      id: "poi_noise_public",
+      name: "金岛大厦公益电影放映点",
+      adname: "杨浦区",
+      address: "国宾路",
+      location: "121.5128,31.3008",
+    },
+    {
+      id: "poi_noise_appliance",
+      name: "博世家电(新世界店)",
+      adname: "黄浦区",
+      address: "南京西路2-68号",
+      location: "121.4730,31.2350",
+    },
+    {
       id: "poi_3",
       name: "崇明某远郊影院",
       adname: "崇明区",
@@ -151,19 +230,34 @@ test("mergeAmapWithPremium deduplicates, filters 30km radius, sorts, and filters
     },
   ];
 
-  const merged = mergeAmapWithPremium(pois, premiumHalls, origin.lng, origin.lat, 30000);
-  assert.equal(merged.length, 3);
+  const merged = mergeAmapWithPremium(pois, premiumHalls, origin.lng, origin.lat, 5000);
+  // Within 5km of People's Square: 大光明 (ordinary), 环贸iapm (deduplicated to Chinese name),
+  // plus remaining curated flagships within 5km (正大乐 2.6km, 寰映太阳宫 4.4km, 博荟 3.8km, 来福士 4.0km)
+  const palaceEntries = merged.filter((c) => c.id === "palace-iapm");
+  assert.equal(palaceEntries.length, 1);
+  assert.equal(palaceEntries[0].name, "百丽宫影城(上海环贸店)");
+  assert.ok(
+    !merged.some(
+      (c) => c.name.includes("私人影院") || c.name.includes("公益电影") || c.name.includes("家电")
+    )
+  );
+  assert.ok(!merged.some((c) => c.name.startsWith("imax(")));
+  assert.ok(merged.some((c) => c.id === "zhengda-le-imax"));
 
   const byDistance = sortCinemas(merged, "distance");
   assert.equal(byDistance[0].name, "大光明电影院");
 
-  const byRecommend = sortCinemas(merged, "recommend");
-  assert.equal(byRecommend[0].id, "huanying-darongcheng");
+  const merged30 = mergeAmapWithPremium(pois, premiumHalls, origin.lng, origin.lat, 30000);
+  assert.ok(merged30.some((c) => c.id === "shanghai-film-art-center"));
+  const byRecommend = sortCinemas(merged30, "recommend");
+  assert.equal(byRecommend[0].id, "zhengda-le-imax");
+  const bySpec = sortCinemas(merged30, "spec");
+  assert.equal(bySpec[0].id, "huanying-darongcheng");
 
-  assert.equal(filterCinemas(merged, { category: "premium" }).length, 1);
-  assert.equal(filterCinemas(merged, { category: "imax_laser" }).length, 2);
-  assert.equal(filterCinemas(merged, { category: "ordinary" }).length, 1);
-  assert.equal(filterCinemas(merged, { keyword: "大融城" }).length, 1);
+  assert.ok(filterCinemas(merged30, { category: "premium" }).length >= 20);
+  assert.ok(filterCinemas(merged30, { category: "imax_laser" }).some((c) => c.id === "poi_4"));
+  assert.equal(filterCinemas(merged30, { category: "ordinary" }).length, 1);
+  assert.equal(filterCinemas(merged30, { keyword: "沪太路1111" }).length, 1);
 });
 
 test("buildOfflinePremiumList returns all within 30km of People's Square", () => {
