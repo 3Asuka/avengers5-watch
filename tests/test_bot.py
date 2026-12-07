@@ -11,6 +11,7 @@ import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest.mock import patch
 
 from src.config import load_cinemas_config, load_movie_config
 from src.detector import (
@@ -22,6 +23,7 @@ from src.detector import (
 )
 from src.dingtalk import build_signed_webhook_url
 from src.fetchers import (
+    fetch_maoyan_midnight,
     is_flagship_midnight_cinema,
     parse_douban_payload,
     parse_maoyan_midnight_cinemas,
@@ -657,6 +659,26 @@ class MidnightMonitoringTests(unittest.TestCase):
             r_ok = make_watch_report([ordinary], st, midnight_ok=True)
             st = store.save(r_ok, mode="skip", prev_state=st)
             self.assertEqual(st["consecutive_midnight_errors"], 0)
+
+    def test_fetch_maoyan_midnight_single_day_default(self) -> None:
+        movie_cfg = load_movie_config(PROJECT_ROOT / "config" / "movie.toml")
+        with patch("src.fetchers._query_maoyan_day_raw", return_value=([], 0)) as mock_query:
+            res_default, items_default, m_date = fetch_maoyan_midnight(
+                movie_cfg, release_date="2026-12-16", cache_path=None
+            )
+            self.assertTrue(res_default.ok)
+            self.assertEqual(items_default, [])
+            self.assertEqual(m_date, "2026-12-15")
+            self.assertEqual(mock_query.call_count, 1)
+            self.assertEqual(mock_query.call_args_list[0].args[2], "2026-12-15")
+
+            mock_query.reset_mock()
+            res_opt, _, _ = fetch_maoyan_midnight(
+                movie_cfg, release_date="2026-12-16", cache_path=None, include_release_day=True
+            )
+            self.assertTrue(res_opt.ok)
+            self.assertEqual(mock_query.call_count, 2)
+            self.assertEqual([c.args[2] for c in mock_query.call_args_list], ["2026-12-15", "2026-12-16"])
 
 
 if __name__ == "__main__":

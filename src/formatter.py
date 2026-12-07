@@ -400,7 +400,11 @@ def format_dingtalk_markdown(
             "#### 📡 数据源健康度",
             *_format_source_health(report),
             "",
-            f"> 一旦监测到**开启正式预售**，将立即 `@所有人` 推送{city} {len(cinemas)} 家王牌特效厅黄金选座与完整抢票攻略。",
+            (
+                f"> 正式预售已开启，可直接点击上方入口选座购票，或运行 `python3 main.py --full` 查看{city} {len(cinemas)} 家王牌特效厅黄金选座攻略。"
+                if report.overall_status in (STATUS_PRESALE_OPEN, STATUS_RELEASED)
+                else f"> 一旦监测到**开启正式预售**，将立即 `@所有人` 推送{city} {len(cinemas)} 家王牌特效厅黄金选座与完整抢票攻略。"
+            ),
         ]
     )
     return title, "\n".join(lines)

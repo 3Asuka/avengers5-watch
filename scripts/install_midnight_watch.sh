@@ -4,7 +4,7 @@ set -euo pipefail
 LABEL="com.avengers5watch.midnight"
 START_HOUR=9
 END_HOUR=23
-INTERVAL=30
+INTERVAL=120
 PRINT_ONLY=0
 
 while [[ $# -gt 0 ]]; do
@@ -27,10 +27,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -h|--help)
       cat <<'EOF'
-用法: ./scripts/install_midnight_watch.sh [--start-hour 9] [--end-hour 23] [--interval 30] [--print-only]
+用法: ./scripts/install_midnight_watch.sh [--start-hour 9] [--end-hour 23] [--interval 120] [--print-only]
   --start-hour  白天开始轮询的小时 (0-23，默认 9)
   --end-hour    白天结束轮询的小时 (0-23，默认 23)
-  --interval    轮询间隔分钟数，仅支持 30 或 60（默认 30，即每小时 :05/:35 运行）
+  --interval    轮询间隔分钟数，支持 30 | 60 | 120 | 180 | 240（默认 120，即每 2 小时 :05 运行）
   --print-only  仅打印生成的 plist XML，不写入系统 LaunchAgents 也不加载
 EOF
       exit 0
@@ -50,10 +50,34 @@ if ! [[ "$END_HOUR" =~ ^[0-9]+$ ]] || (( END_HOUR < START_HOUR || END_HOUR > 23 
   echo "[ERROR] --end-hour 必须是 ${START_HOUR} 到 23 之间的整数" >&2
   exit 1
 fi
-if [[ "$INTERVAL" != "30" && "$INTERVAL" != "60" ]]; then
-  echo "[ERROR] --interval 仅支持 30 或 60" >&2
-  exit 1
-fi
+HOUR_STEP=1
+MINUTES=(5)
+case "$INTERVAL" in
+  30)
+    HOUR_STEP=1
+    MINUTES=(5 35)
+    ;;
+  60)
+    HOUR_STEP=1
+    MINUTES=(5)
+    ;;
+  120)
+    HOUR_STEP=2
+    MINUTES=(5)
+    ;;
+  180)
+    HOUR_STEP=3
+    MINUTES=(5)
+    ;;
+  240)
+    HOUR_STEP=4
+    MINUTES=(5)
+    ;;
+  *)
+    echo "[ERROR] --interval 仅支持 30 | 60 | 120 | 180 | 240" >&2
+    exit 1
+    ;;
+esac
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PYTHON_BIN="$(command -v python3 || true)"
@@ -66,14 +90,13 @@ PLIST_DIR="$HOME/Library/LaunchAgents"
 PLIST_PATH="$PLIST_DIR/$LABEL.plist"
 LOG_FILE="$PROJECT_DIR/logs/launchd_midnight.log"
 
-MINUTES=(5)
-if [[ "$INTERVAL" == "30" ]]; then
-  MINUTES=(5 35)
-fi
-
 CALENDAR_ITEMS=""
-for (( h=START_HOUR; h<=END_HOUR; h++ )); do
+LAST_HOUR=$START_HOUR
+RUN_COUNT=0
+for (( h=START_HOUR; h<=END_HOUR; h+=HOUR_STEP )); do
+  LAST_HOUR=$h
   for m in "${MINUTES[@]}"; do
+    RUN_COUNT=$((RUN_COUNT + 1))
     CALENDAR_ITEMS+="    <dict>
       <key>Hour</key>
       <integer>${h}</integer>
@@ -139,7 +162,7 @@ launchctl bootout "$USER_DOMAIN/$LABEL" 2>/dev/null || true
 launchctl bootstrap "$USER_DOMAIN" "$PLIST_PATH"
 
 LAST_MINUTE="${MINUTES[${#MINUTES[@]}-1]}"
-printf '[OK] 已安装白天零点场静默轮询任务 (%02d:05–%02d:%02d，每 %s 分钟一次)\n' "$START_HOUR" "$END_HOUR" "$LAST_MINUTE" "$INTERVAL"
+printf '[OK] 已安装白天零点场静默轮询任务 (%02d:05–%02d:%02d，每 %s 分钟一次，共 %d 次/天)\n' "$START_HOUR" "$LAST_HOUR" "$LAST_MINUTE" "$INTERVAL" "$RUN_COUNT"
 echo "  - Plist: $PLIST_PATH"
 echo "  - 日志:  $LOG_FILE"
 echo "  - 验证:  launchctl list $LABEL"

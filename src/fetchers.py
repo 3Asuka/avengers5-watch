@@ -726,6 +726,7 @@ def fetch_maoyan_midnight(
     max_pages: int = 5,
     timeout: int = 12,
     cache_path: Path | None = DEFAULT_CACHE_PATH,
+    include_release_day: bool = False,
 ) -> tuple[SourceResult, list[MidnightCinema], str]:
     """Fetch Shanghai cinemas currently selling midnight screenings on Maoyan."""
     midnight_date = _resolve_midnight_date(movie_cfg, release_date)
@@ -766,8 +767,8 @@ def fetch_maoyan_midnight(
         )
         candidates = filter_midnight_rows(raw_pre, midnight_date, only_after_midnight=False)
         rel_day = release_date[:10] if release_date else ""
-        if rel_day and rel_day != midnight_date:
-            # Only probe first page of release_date to keep polling to <= 2 requests
+        if include_release_day and rel_day and rel_day != midnight_date:
+            # Optional second-day probe for post-midnight 00:xx shows on release_date
             raw_rel, _ = _query_maoyan_day_raw(
                 maoyan_id,
                 city_id,

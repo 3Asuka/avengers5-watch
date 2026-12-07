@@ -267,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
             movie_cfg,
             release_date=rel_date,
             cinemas_cfg=cinemas,
+            max_pages=2,
+            include_release_day=False,
         )
         report = aggregate_report(
             maoyan_res,
